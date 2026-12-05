@@ -7,7 +7,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.state.BlockState;
 
-/** MC 26.1.2 Locker block: the version-specific overrides on top of {@link LockerBlockBase}. */
+/** Locker block for MC 1.21.4 and later: the overrides whose signatures changed in 1.21.4. */
 public class LockerBlock extends LockerBlockBase {
 
     public LockerBlock(Properties props) {

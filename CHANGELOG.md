@@ -4,6 +4,30 @@ All notable changes to Lockers will be documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **Loading a loadout no longer deletes accessories that can't be equipped.**
+  Before, if a loadout had Curios or Accessories items saved and the server
+  had since removed that mod, switched to the other one, or no longer had
+  the slot, loading the loadout threw those items away. They now go to your
+  inventory (or drop at your feet if it's full).
+- A Locker item whose saved data can't be read is still placed as an empty
+  Locker, but the server log now records the full saved data so an admin
+  can recover the gear.
+
+### Added
+
+- `config/lockers-startup.toml`: `default_access` (whether new Lockers start
+  private or public), `ops_bypass_ownership`, and `preferred_accessory_impl`
+  (AUTO, CURIOS, ACCESSORIES or NONE). Changes apply after a restart.
+
+### Changed
+
+- Network protocol version 2: clients and servers must both run this
+  version.
+
 ## [0.2.0-alpha.3] — 2026-11-27
 
 ### Fixed

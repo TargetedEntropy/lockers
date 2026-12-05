@@ -1,26 +1,48 @@
 package com.targetedentropy.lockers.neoforge.player;
 
-import com.targetedentropy.lockers.common.loadout.PlayerEquipment;
+import com.targetedentropy.lockers.common.loadout.SlotStore;
 import com.targetedentropy.lockers.common.model.EquipmentSlot;
+import com.targetedentropy.lockers.common.model.ItemBlob;
 import com.targetedentropy.lockers.neoforge.nbt.ItemStackSerializer;
+import java.util.EnumMap;
+import java.util.Map;
 import java.util.Optional;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
-/** {@link PlayerEquipment} bound to a {@link ServerPlayer}'s armor and offhand slots. */
-public final class ServerPlayerEquipment implements PlayerEquipment<ServerPlayer> {
+/**
+ * A {@link ServerPlayer}'s armor and offhand as a {@link SlotStore}, plus
+ * {@link #give}, the player's main inventory as a
+ * {@link com.targetedentropy.lockers.common.loadout.PlayerInventory}.
+ */
+public final class ServerPlayerEquipment implements SlotStore<ServerPlayer, EquipmentSlot> {
 
     public static final ServerPlayerEquipment INSTANCE = new ServerPlayerEquipment();
+    private static final Logger LOG = LoggerFactory.getLogger(ServerPlayerEquipment.class);
 
     private ServerPlayerEquipment() {}
 
     @Override
-    public Optional<byte[]> read(ServerPlayer player, EquipmentSlot slot) {
-        ItemStack stack = player.getItemBySlot(toMc(slot));
-        return stack.isEmpty()
-                ? Optional.empty()
-                : Optional.of(ItemStackSerializer.toBytes(stack, registries(player)));
+    public Map<EquipmentSlot, ItemBlob> read(ServerPlayer player) {
+        Map<EquipmentSlot, ItemBlob> out = new EnumMap<>(EquipmentSlot.class);
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            ItemStackSerializer.encode(player.getItemBySlot(toMc(slot)), registries(player))
+                    .ifPresent(blob -> out.put(slot, blob));
+        }
+        return out;
+    }
+
+    @Override
+    public Optional<ItemBlob> put(ServerPlayer player, EquipmentSlot slot, ItemBlob stack) {
+        Optional<ItemStack> decoded = ItemStackSerializer.decode(stack, registries(player));
+        if (decoded.isEmpty()) return Optional.of(stack);
+        net.minecraft.world.entity.EquipmentSlot mcSlot = toMc(slot);
+        ItemStack displaced = player.getItemBySlot(mcSlot);
+        player.setItemSlot(mcSlot, decoded.get());
+        return ItemStackSerializer.encode(displaced, registries(player));
     }
 
     @Override
@@ -28,26 +50,21 @@ public final class ServerPlayerEquipment implements PlayerEquipment<ServerPlayer
         player.setItemSlot(toMc(slot), ItemStack.EMPTY);
     }
 
-    @Override
-    public void equip(ServerPlayer player, EquipmentSlot slot, byte[] stack) {
-        net.minecraft.world.entity.EquipmentSlot mcSlot = toMc(slot);
-        ItemStack displaced = player.getItemBySlot(mcSlot);
-        player.setItemSlot(mcSlot, ItemStackSerializer.fromBytes(stack, registries(player)));
-        giveOrDrop(player, displaced);
-    }
-
-    @Override
-    public void give(ServerPlayer player, byte[] stack) {
-        giveOrDrop(player, ItemStackSerializer.fromBytes(stack, registries(player)));
-    }
-
     /**
      * Put {@code stack} in the player's main inventory, or drop it at their
-     * feet if the inventory is full. Gear is never silently deleted.
+     * feet if the inventory is full. A stack that no longer parses (its mod
+     * was removed) cannot be materialised; it is logged so an admin can see
+     * what was lost.
      */
-    public static void giveOrDrop(ServerPlayer player, ItemStack stack) {
-        if (stack.isEmpty()) return;
-        if (!player.getInventory().add(stack)) player.drop(stack, false);
+    public static void give(ServerPlayer player, ItemBlob stack) {
+        ItemStackSerializer.decode(stack, registries(player)).ifPresentOrElse(
+                item -> {
+                    if (item.isEmpty()) return;
+                    if (!player.getInventory().add(item)) player.drop(item, false);
+                },
+                () -> LOG.warn("Could not restore an item ({} bytes) for {}: it no longer parses,"
+                        + " most likely because its mod was removed", stack.length(),
+                        player.getName().getString()));
     }
 
     private static HolderLookup.Provider registries(ServerPlayer player) {

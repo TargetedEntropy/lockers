@@ -3,13 +3,16 @@ package com.targetedentropy.lockers.neoforge;
 import com.targetedentropy.lockers.common.compat.AccessoryBridge;
 import com.targetedentropy.lockers.neoforge.compat.accessories.AccessoriesBridge;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Supplier;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.IntTag;
+import net.minecraft.nbt.LongTag;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -45,6 +48,23 @@ public final class McCompat {
         return tag.contains(key, Tag.TAG_COMPOUND) ? Optional.of(tag.getCompound(key)) : Optional.empty();
     }
 
+    /** The keys of {@code tag}. */
+    public static Set<String> keys(CompoundTag tag) {
+        return tag.getAllKeys();
+    }
+
+    public static String value(StringTag tag) {
+        return tag.getAsString();
+    }
+
+    public static int value(IntTag tag) {
+        return tag.getAsInt();
+    }
+
+    public static long value(LongTag tag) {
+        return tag.getAsLong();
+    }
+
     /** Highest buildable Y coordinate (inclusive). 1.21.4 replaced getMaxBuildHeight() with getMaxY(). */
     public static int maxY(LevelHeightAccessor level) {
         return level.getMaxY();
@@ -56,7 +76,7 @@ public final class McCompat {
         return new BlockEntityType<>(factory, block);
     }
 
-    public static Optional<Supplier<AccessoryBridge<ServerPlayer, ItemStack>>> accessoriesBridge() {
+    public static Optional<Supplier<AccessoryBridge<ServerPlayer>>> accessoriesBridge() {
         return Optional.of(() -> new AccessoriesBridge());
     }
 }

@@ -1,69 +1,22 @@
 package com.targetedentropy.lockers.common.compat;
 
+import com.targetedentropy.lockers.common.loadout.SlotStore;
 import com.targetedentropy.lockers.common.model.SlotId;
-import java.util.Map;
-import java.util.Set;
 
 /**
- * Version- and API-agnostic interface for capturing and restoring accessory
- * slot contents on a player.
+ * The accessory slots of one accessory mod (Curios, Accessories) as a
+ * {@link SlotStore} keyed by {@link SlotId}. Parameterized on the platform
+ * player type so {@code common} never imports {@code net.minecraft.*};
+ * {@link NoopAccessoryBridge} is the fallback when neither mod is in use.
  * <p>
- * Parameterized on opaque {@code PLAYER} and {@code STACK} types so that
- * {@code common} never imports {@code net.minecraft.*}. The NeoForge side
- * binds it to {@code ServerPlayer}/{@code ItemStack} in {@code CuriosBridge}
- * and {@code AccessoriesBridge}; {@link NoopAccessoryBridge} is the fallback
- * for servers where neither mod is installed.
+ * A bridge holds only the slots in its own namespace: {@link #put} hands back
+ * a stack whose slot id it does not own, so a loadout saved under one mod is
+ * returned to the inventory rather than lost when the server switches mods.
  *
- * @param <P> the platform Player type (e.g. {@code net.minecraft.server.level.ServerPlayer})
- * @param <S> the platform ItemStack type (e.g. {@code net.minecraft.world.item.ItemStack})
+ * @param <P> the platform player type
  */
-public interface AccessoryBridge<P, S> {
+public interface AccessoryBridge<P> extends SlotStore<P, SlotId> {
 
-    /**
-     * A short human-readable identifier ({@code "curios"}, {@code "accessories"},
-     * {@code "noop"}) for logging and config surfaces.
-     */
+    /** A short identifier ({@code "curios"}, {@code "accessories"}, {@code "noop"}) for logging. */
     String id();
-
-    /**
-     * Whether this bridge is currently usable (e.g. the target mod is loaded).
-     * Bridges that can't execute for any reason should return {@code false}
-     * and their methods should be no-ops.
-     */
-    boolean isAvailable();
-
-    /**
-     * Capture the current accessory-slot contents of {@code player} as a
-     * map of {@link SlotId} → serialized NBT {@code byte[]} blobs.
-     * <p>
-     * Empty slots should be omitted from the returned map.
-     */
-    Map<SlotId, byte[]> capture(P player);
-
-    /**
-     * Apply the given map of accessory-slot contents to {@code player}.
-     * Slots present in {@code stacks} but not on the player should be
-     * silently skipped. Slots on the player but not in {@code stacks}
-     * should be left untouched.
-     */
-    void apply(P player, Map<SlotId, byte[]> stacks);
-
-    /**
-     * The set of slot ids this bridge knows about for the given player
-     * (relevant because Curios and Accessories can report different slot sets
-     * per-dimension / per-config). Used by the GUI to render slot previews.
-     */
-    Set<SlotId> knownSlots(P player);
-
-    /**
-     * Empty (set to {@code ItemStack.EMPTY}) every slot in {@code slotIds}.
-     * Used by the Locker after a Save captured items off the player — items
-     * physically move into the locker, so the player's slots must be cleared.
-     * <p>
-     * Slot ids in a different namespace, or pointing at slots that don't exist
-     * on this player, are silently ignored. Items in cleared slots are NOT
-     * returned to the player's inventory — the caller already has the saved
-     * snapshot in hand.
-     */
-    void clear(P player, Set<SlotId> slotIds);
 }

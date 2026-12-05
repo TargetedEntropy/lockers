@@ -3,9 +3,10 @@ package com.targetedentropy.lockers.common.loadout;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.targetedentropy.lockers.common.compat.AccessoryBridge;
+import com.targetedentropy.lockers.common.compat.NoopAccessoryBridge;
 import com.targetedentropy.lockers.common.loadout.LoadoutOutcome.Feedback;
 import com.targetedentropy.lockers.common.model.EquipmentSlot;
+import com.targetedentropy.lockers.common.model.ItemBlob;
 import com.targetedentropy.lockers.common.model.Loadout;
 import com.targetedentropy.lockers.common.model.LockerData;
 import com.targetedentropy.lockers.common.model.SlotId;
@@ -27,47 +28,40 @@ class LoadoutServiceTest {
 
     /** In-memory player: worn equipment, worn accessories, and a main inventory. */
     static final class FakePlayer {
-        final Map<EquipmentSlot, byte[]> worn = new EnumMap<>(EquipmentSlot.class);
-        final Map<SlotId, byte[]> accessories = new LinkedHashMap<>();
-        final List<byte[]> inventory = new ArrayList<>();
+        final Map<EquipmentSlot, ItemBlob> worn = new EnumMap<>(EquipmentSlot.class);
+        final Map<SlotId, ItemBlob> accessories = new LinkedHashMap<>();
+        /** Accessory slots this player has; a stack for any other slot is handed back. */
+        Set<SlotId> accessorySlots = Set.of(RING);
+        final List<ItemBlob> inventory = new ArrayList<>();
     }
 
-    static final class FakeEquipment implements PlayerEquipment<FakePlayer> {
-        @Override public Optional<byte[]> read(FakePlayer p, EquipmentSlot s) {
-            return Optional.ofNullable(p.worn.get(s));
+    static final class FakeEquipment implements SlotStore<FakePlayer, EquipmentSlot> {
+        @Override public Map<EquipmentSlot, ItemBlob> read(FakePlayer p) { return Map.copyOf(p.worn); }
+        @Override public Optional<ItemBlob> put(FakePlayer p, EquipmentSlot s, ItemBlob stack) {
+            return Optional.ofNullable(p.worn.put(s, stack));
         }
         @Override public void clear(FakePlayer p, EquipmentSlot s) { p.worn.remove(s); }
-        @Override public void equip(FakePlayer p, EquipmentSlot s, byte[] stack) {
-            byte[] old = p.worn.put(s, stack);
-            if (old != null) p.inventory.add(old);
-        }
-        @Override public void give(FakePlayer p, byte[] stack) { p.inventory.add(stack); }
     }
 
-    static final class FakeAccessories implements AccessoryBridge<FakePlayer, Object> {
-        @Override public String id() { return "fake"; }
-        @Override public boolean isAvailable() { return true; }
-        @Override public Map<SlotId, byte[]> capture(FakePlayer p) { return Map.copyOf(p.accessories); }
-        @Override public void apply(FakePlayer p, Map<SlotId, byte[]> stacks) {
-            stacks.forEach((k, v) -> {
-                byte[] old = p.accessories.put(k, v);
-                if (old != null) p.inventory.add(old);
-            });
+    static final class FakeAccessories implements SlotStore<FakePlayer, SlotId> {
+        @Override public Map<SlotId, ItemBlob> read(FakePlayer p) { return Map.copyOf(p.accessories); }
+        @Override public Optional<ItemBlob> put(FakePlayer p, SlotId s, ItemBlob stack) {
+            if (!p.accessorySlots.contains(s)) return Optional.of(stack);
+            return Optional.ofNullable(p.accessories.put(s, stack));
         }
-        @Override public Set<SlotId> knownSlots(FakePlayer p) { return p.accessories.keySet(); }
-        @Override public void clear(FakePlayer p, Set<SlotId> ids) { ids.forEach(p.accessories::remove); }
+        @Override public void clear(FakePlayer p, SlotId s) { p.accessories.remove(s); }
     }
+
+    private static final PlayerInventory<FakePlayer> INVENTORY = (p, stack) -> p.inventory.add(stack);
 
     private final LoadoutService<FakePlayer> service =
-            new LoadoutService<>(new FakeEquipment(), new FakeAccessories(), () -> NOW);
+            new LoadoutService<>(new FakeEquipment(), new FakeAccessories(), INVENTORY, () -> NOW);
     private final LockerData fresh = LockerData.fresh(UUID.randomUUID(), "owner", NOW);
 
-    private static byte[] b(int v) { return new byte[] {(byte) v}; }
+    private static ItemBlob b(int v) { return new ItemBlob(new byte[] {(byte) v}); }
 
-    private static Loadout loadout(String name, EquipmentSlot slot, byte[] bytes) {
-        Map<EquipmentSlot, byte[]> eq = new EnumMap<>(EquipmentSlot.class);
-        eq.put(slot, bytes);
-        return new Loadout(name, NOW, eq, Map.of());
+    private static Loadout loadout(String name, EquipmentSlot slot, ItemBlob stack) {
+        return new Loadout(name, NOW, Map.of(slot, stack), Map.of());
     }
 
     // --- save ----------------------------------------------------------------
@@ -88,6 +82,7 @@ class LoadoutServiceTest {
         assertThat(saved.accessories()).containsOnlyKeys(RING);
         assertThat(p.worn).isEmpty();
         assertThat(p.accessories).isEmpty();
+        assertThat(p.inventory).isEmpty();
         assertThat(out.feedback()).contains(new Feedback(LoadoutOutcome.SAVED, List.of("pvp")));
     }
 
@@ -149,15 +144,39 @@ class LoadoutServiceTest {
         FakePlayer p = new FakePlayer();
         p.worn.put(EquipmentSlot.HEAD, b(7));   // displaced
         p.worn.put(EquipmentSlot.LEGS, b(6));   // untouched
+        p.accessories.put(RING, b(5));          // displaced
 
         LoadoutOutcome out = service.load(data, 1, p);
 
         assertThat(p.worn.get(EquipmentSlot.HEAD)).isEqualTo(b(1));
         assertThat(p.worn.get(EquipmentSlot.LEGS)).isEqualTo(b(6));
         assertThat(p.accessories.get(RING)).isEqualTo(b(3));
-        assertThat(p.inventory).containsExactly(b(7));
+        assertThat(p.inventory).containsExactlyInAnyOrder(b(7), b(5));
         assertThat(out.updated().orElseThrow().slot(1)).isEmpty();
         assertThat(out.feedback()).contains(new Feedback(LoadoutOutcome.LOADED, List.of("kit")));
+    }
+
+    @Test
+    void loadReturnsAccessoriesWhoseSlotThePlayerNoLongerHas() {
+        SlotId gone = SlotId.parse("accessories:finger/0");
+        LockerData data = fresh.withSlot(0, new Loadout("kit", NOW, Map.of(), Map.of(gone, b(4))));
+        FakePlayer p = new FakePlayer();
+
+        service.load(data, 0, p);
+
+        assertThat(p.accessories).isEmpty();
+        assertThat(p.inventory).containsExactly(b(4));
+    }
+
+    @Test
+    void loadWithNoAccessoryModReturnsEveryAccessory() {
+        LoadoutService<FakePlayer> noAccessories = new LoadoutService<>(
+                new FakeEquipment(), new NoopAccessoryBridge<>(), INVENTORY, () -> NOW);
+        LockerData data = fresh.withSlot(0, new Loadout("kit", NOW, Map.of(), Map.of(RING, b(3))));
+        FakePlayer p = new FakePlayer();
+
+        assertThat(noAccessories.load(data, 0, p).updated().orElseThrow().slot(0)).isEmpty();
+        assertThat(p.inventory).containsExactly(b(3));
     }
 
     @Test
@@ -198,15 +217,40 @@ class LoadoutServiceTest {
         assertThat(service.delete(fresh, 6)).isEqualTo(LoadoutOutcome.NONE);
     }
 
+    // --- perform -------------------------------------------------------------
+
+    @Test
+    void performDispatchesEachAction() {
+        FakePlayer p = new FakePlayer();
+        p.worn.put(EquipmentSlot.HEAD, b(1));
+
+        LockerData saved = service.perform(LoadoutAction.SAVE, fresh, 0, "a", p).updated().orElseThrow();
+        assertThat(saved.slot(0)).isPresent();
+
+        LockerData renamed = service.perform(LoadoutAction.RENAME, saved, 0, "b", p).updated().orElseThrow();
+        assertThat(renamed.slot(0).orElseThrow().name()).isEqualTo("b");
+
+        assertThat(service.perform(LoadoutAction.DELETE, renamed, 0, null, p).updated().orElseThrow()
+                .slot(0)).isEmpty();
+
+        LockerData loaded = service.perform(LoadoutAction.LOAD, renamed, 0, null, p).updated().orElseThrow();
+        assertThat(loaded.slot(0)).isEmpty();
+        assertThat(p.worn.get(EquipmentSlot.HEAD)).isEqualTo(b(1));
+    }
+
     // --- construction --------------------------------------------------------
 
     @Test
     void rejectsNullCollaborators() {
-        assertThatThrownBy(() -> new LoadoutService<>(null, new FakeAccessories(), () -> NOW))
+        FakeEquipment eq = new FakeEquipment();
+        FakeAccessories acc = new FakeAccessories();
+        assertThatThrownBy(() -> new LoadoutService<>(null, acc, INVENTORY, () -> NOW))
                 .isInstanceOf(NullPointerException.class);
-        assertThatThrownBy(() -> new LoadoutService<>(new FakeEquipment(), null, () -> NOW))
+        assertThatThrownBy(() -> new LoadoutService<>(eq, null, INVENTORY, () -> NOW))
                 .isInstanceOf(NullPointerException.class);
-        assertThatThrownBy(() -> new LoadoutService<>(new FakeEquipment(), new FakeAccessories(), null))
+        assertThatThrownBy(() -> new LoadoutService<>(eq, acc, null, () -> NOW))
+                .isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> new LoadoutService<>(eq, acc, INVENTORY, null))
                 .isInstanceOf(NullPointerException.class);
     }
 

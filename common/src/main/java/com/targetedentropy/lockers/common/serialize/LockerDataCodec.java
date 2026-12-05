@@ -2,6 +2,7 @@ package com.targetedentropy.lockers.common.serialize;
 
 import com.targetedentropy.lockers.common.model.AccessControl;
 import com.targetedentropy.lockers.common.model.EquipmentSlot;
+import com.targetedentropy.lockers.common.model.ItemBlob;
 import com.targetedentropy.lockers.common.model.Loadout;
 import com.targetedentropy.lockers.common.model.LockerData;
 import com.targetedentropy.lockers.common.model.SlotId;
@@ -122,16 +123,16 @@ public final class LockerDataCodec {
                 .putLong(SLOT_SAVED_AT, lo.savedAt().toEpochMilli());
 
         DataTag.Compound.Builder eq = DataTag.Compound.builder();
-        for (Map.Entry<EquipmentSlot, byte[]> e : lo.equipment().entrySet()) {
-            eq.putByteArray(e.getKey().name(), e.getValue());
+        for (Map.Entry<EquipmentSlot, ItemBlob> e : lo.equipment().entrySet()) {
+            eq.putByteArray(e.getKey().name(), e.getValue().bytes());
         }
         b.put(SLOT_EQUIPMENT, eq.build());
 
         List<DataTag> acc = new ArrayList<>();
-        for (Map.Entry<SlotId, byte[]> e : lo.accessories().entrySet()) {
+        for (Map.Entry<SlotId, ItemBlob> e : lo.accessories().entrySet()) {
             acc.add(DataTag.Compound.builder()
                     .putString(ACCESSORY_KEY, e.getKey().asString())
-                    .putByteArray(ACCESSORY_DATA, e.getValue())
+                    .putByteArray(ACCESSORY_DATA, e.getValue().bytes())
                     .build());
         }
         b.put(SLOT_ACCESSORIES, new DataTag.ListTag(acc));
@@ -146,18 +147,19 @@ public final class LockerDataCodec {
         String name = slotTag.getString(SLOT_NAME);
         Instant savedAt = Instant.ofEpochMilli(slotTag.getLong(SLOT_SAVED_AT));
 
-        Map<EquipmentSlot, byte[]> equipment = new EnumMap<>(EquipmentSlot.class);
+        Map<EquipmentSlot, ItemBlob> equipment = new EnumMap<>(EquipmentSlot.class);
         DataTag.Compound eq = slotTag.getCompound(SLOT_EQUIPMENT);
         for (String key : eq.entries().keySet()) {
-            equipment.put(EquipmentSlot.valueOf(key), eq.getByteArray(key));
+            equipment.put(EquipmentSlot.valueOf(key), new ItemBlob(eq.getByteArray(key)));
         }
 
-        Map<SlotId, byte[]> accessories = new LinkedHashMap<>();
+        Map<SlotId, ItemBlob> accessories = new LinkedHashMap<>();
         for (DataTag accItem : slotTag.getList(SLOT_ACCESSORIES).items()) {
             if (!(accItem instanceof DataTag.Compound ac)) {
                 throw new IllegalStateException("accessory entry must be compound");
             }
-            accessories.put(SlotId.parse(ac.getString(ACCESSORY_KEY)), ac.getByteArray(ACCESSORY_DATA));
+            accessories.put(SlotId.parse(ac.getString(ACCESSORY_KEY)),
+                    new ItemBlob(ac.getByteArray(ACCESSORY_DATA)));
         }
 
         return Optional.of(new Loadout(name, savedAt, equipment, accessories));

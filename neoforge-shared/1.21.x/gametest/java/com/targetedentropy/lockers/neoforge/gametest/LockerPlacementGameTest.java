@@ -1,6 +1,7 @@
 package com.targetedentropy.lockers.neoforge.gametest;
 
 import com.targetedentropy.lockers.common.model.EquipmentSlot;
+import com.targetedentropy.lockers.common.model.ItemBlob;
 import com.targetedentropy.lockers.common.model.Loadout;
 import com.targetedentropy.lockers.common.model.LockerData;
 import com.targetedentropy.lockers.neoforge.LockersMod;
@@ -8,7 +9,6 @@ import com.targetedentropy.lockers.neoforge.block.LockerBlockEntity;
 import com.targetedentropy.lockers.neoforge.nbt.LockerDataNbt;
 import com.targetedentropy.lockers.neoforge.registry.LockersBlocks;
 import java.time.Instant;
-import java.util.EnumMap;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -29,7 +29,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
  * than a brittle test.
  * <p>
  * Requires a GameTest structure {@code lockers:empty_3x3} (a 3×3×3 empty
- * air box) to be authored under {@code data/lockers/gametest/structures/}
+ * air box) to be authored at {@code data/lockers/structure/empty_3x3.nbt}
  * before this test can run.
  */
 @GameTestHolder(LockersMod.MOD_ID)
@@ -53,9 +53,8 @@ public final class LockerPlacementGameTest {
         UUID fakeOwner = new UUID(0xABCDEFL, 0x123456L);
         LockerData seeded = LockerData.fresh(fakeOwner, "gametest", Instant.now());
 
-        Map<EquipmentSlot, byte[]> eq = new EnumMap<>(EquipmentSlot.class);
-        eq.put(EquipmentSlot.CHEST, new byte[] {1, 2, 3, 4});
-        Loadout loadout = new Loadout("test-pvp", Instant.now(), eq, Map.of());
+        Loadout loadout = new Loadout("test-pvp", Instant.now(),
+                Map.of(EquipmentSlot.CHEST, new ItemBlob(new byte[] {1, 2, 3, 4})), Map.of());
         be.replaceData(seeded.withSlot(0, loadout));
 
         // Codec + DataTagBridge roundtrip, exercised against live registries.
