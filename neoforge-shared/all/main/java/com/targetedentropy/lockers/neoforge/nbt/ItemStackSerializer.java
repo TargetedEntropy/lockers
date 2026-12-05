@@ -1,12 +1,13 @@
 package com.targetedentropy.lockers.neoforge.nbt;
 
-import com.mojang.serialization.DataResult;
+import com.targetedentropy.lockers.common.model.ItemBlob;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.Optional;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
@@ -17,24 +18,24 @@ import net.minecraft.resources.RegistryOps;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * {@link ItemStack} ↔ {@code byte[]} adapter. Used by the Locker to stash
- * NBT blobs of captured equipment inside {@code common}'s {@code Loadout}
- * without leaking Minecraft types into {@code common}.
+ * {@link ItemStack} ↔ {@link ItemBlob}: how the Locker stores items inside
+ * {@code common}'s {@code Loadout} without leaking Minecraft types into it.
  * <p>
  * Goes through {@code ItemStack.CODEC} with registry-scoped {@code RegistryOps},
  * which every MC line we ship supports (26.1 removed the older
  * {@code ItemStack.save}/{@code parseOptional} pair, which wrapped this same
- * codec). Empty stacks serialise to an empty byte array.
+ * codec).
  */
 public final class ItemStackSerializer {
 
     private ItemStackSerializer() {}
 
-    public static byte[] toBytes(ItemStack stack, HolderLookup.Provider registries) {
-        if (stack.isEmpty()) return new byte[0];
+    /** The stack as a blob, or empty for an empty stack. */
+    public static Optional<ItemBlob> encode(ItemStack stack, HolderLookup.Provider registries) {
+        if (stack.isEmpty()) return Optional.empty();
         RegistryOps<Tag> ops = registries.createSerializationContext(NbtOps.INSTANCE);
-        DataResult<Tag> result = ItemStack.CODEC.encodeStart(ops, stack);
-        Tag raw = result.getOrThrow(s -> new IllegalStateException("ItemStack encode failed: " + s));
+        Tag raw = ItemStack.CODEC.encodeStart(ops, stack)
+                .getOrThrow(s -> new IllegalStateException("ItemStack encode failed: " + s));
         if (!(raw instanceof CompoundTag tag)) {
             throw new IllegalStateException(
                     "ItemStack.CODEC produced non-compound: " + raw.getClass().getSimpleName());
@@ -45,19 +46,21 @@ public final class ItemStackSerializer {
         } catch (IOException e) {
             throw new UncheckedIOException("failed to serialize ItemStack", e);
         }
-        return buf.toByteArray();
+        return Optional.of(new ItemBlob(buf.toByteArray()));
     }
 
-    public static ItemStack fromBytes(byte[] bytes, HolderLookup.Provider registries) {
-        if (bytes.length == 0) return ItemStack.EMPTY;
-        try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(bytes))) {
+    /**
+     * The stack a blob holds, or empty if it no longer parses: typically an
+     * item from a mod that has since been removed. Callers decide what to do
+     * with such a stack; it is never turned into air here.
+     */
+    public static Optional<ItemStack> decode(ItemBlob blob, HolderLookup.Provider registries) {
+        try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(blob.bytes()))) {
             CompoundTag tag = NbtIo.read(in, NbtAccounter.unlimitedHeap());
             RegistryOps<Tag> ops = registries.createSerializationContext(NbtOps.INSTANCE);
-            DataResult<ItemStack> result = ItemStack.CODEC.parse(ops, tag);
-            // Failed parse → empty stack (legacy parseOptional behaviour).
-            return result.result().orElse(ItemStack.EMPTY);
+            return ItemStack.CODEC.parse(ops, tag).result();
         } catch (IOException e) {
-            throw new UncheckedIOException("failed to deserialize ItemStack", e);
+            return Optional.empty();
         }
     }
 }

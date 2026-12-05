@@ -40,6 +40,8 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * The Locker is a 3-block-tall multi-block structure (BOTTOM / MIDDLE / TOP).
@@ -60,6 +62,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 public abstract class LockerBlockBase extends BaseEntityBlock {
 
     public static final String STORAGE_KEY = "lockers:saved_locker_data";
+    private static final Logger LOG = LoggerFactory.getLogger(LockerBlockBase.class);
 
     /** Typed as {@link Property} because the concrete property class changed in 1.21.4. */
     public static final Property<Direction> FACING = HorizontalDirectionalBlock.FACING;
@@ -110,14 +113,12 @@ public abstract class LockerBlockBase extends BaseEntityBlock {
 
         if (!(level.getBlockEntity(pos) instanceof LockerBlockEntity be)) return;
 
-        LockerData restored = readLockerData(stack);
-        if (restored != null) {
+        Optional<LockerData> restored = readLockerData(stack);
+        if (restored.isPresent()) {
             be.replaceData(placer instanceof ServerPlayer sp
-                    ? restored.withOwner(sp.getUUID(), McCompat.profileName(sp))
-                    : restored);
-            return;
-        }
-        if (placer instanceof ServerPlayer sp) {
+                    ? restored.get().withOwner(sp.getUUID(), McCompat.profileName(sp))
+                    : restored.get());
+        } else if (placer instanceof ServerPlayer sp) {
             be.initOnPlace(sp);
         }
     }
@@ -136,9 +137,9 @@ public abstract class LockerBlockBase extends BaseEntityBlock {
 
             // Remove the OTHER parts silently (no drops, no BE saved). Self
             // is removed by vanilla's standard playerWillDestroy → setBlockAndUpdate.
-            removeSiblingPart(level, bottomPos,          pos);
-            removeSiblingPart(level, bottomPos.above(),  pos);
-            removeSiblingPart(level, bottomPos.above(2), pos);
+            for (LockerPart part : LockerPart.values()) {
+                removeSiblingPart(level, bottomPos.above(part.heightAboveBottom()), pos);
+            }
 
             if (!player.isCreative()) {
                 popResource(level, pos, drop);
@@ -218,11 +219,7 @@ public abstract class LockerBlockBase extends BaseEntityBlock {
 
     /** From any part of a Locker, return the world position of its BOTTOM cell. */
     private static BlockPos bottomOf(BlockPos pos, BlockState state) {
-        return switch (state.getValue(PART)) {
-            case BOTTOM -> pos;
-            case MIDDLE -> pos.below();
-            case TOP -> pos.below(2);
-        };
+        return pos.below(state.getValue(PART).heightAboveBottom());
     }
 
     /** The block entity at {@code bottomPos}, if that cell really is a Locker's BOTTOM. */
@@ -257,14 +254,21 @@ public abstract class LockerBlockBase extends BaseEntityBlock {
         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(merged));
     }
 
-    @Nullable
-    public static LockerData readLockerData(ItemStack stack) {
+    /**
+     * The locker data an item carries, if any. Data that does not decode is
+     * logged in full (it holds the player's stored gear, so an admin can
+     * recover it) and the Locker is placed as a fresh one.
+     */
+    public static Optional<LockerData> readLockerData(ItemStack stack) {
         CustomData cd = stack.get(DataComponents.CUSTOM_DATA);
-        if (cd == null) return null;
+        if (cd == null) return Optional.empty();
+        Optional<CompoundTag> tag = McCompat.compound(cd.copyTag(), STORAGE_KEY);
         try {
-            return McCompat.compound(cd.copyTag(), STORAGE_KEY).map(LockerDataNbt::decode).orElse(null);
-        } catch (IllegalStateException e) {
-            return null;
+            return tag.map(LockerDataNbt::decode);
+        } catch (IllegalStateException | IllegalArgumentException e) {
+            LOG.error("Locker item carries saved data that does not decode; placing an empty Locker."
+                    + " The stored gear is in this tag: {}", tag.get(), e);
+            return Optional.empty();
         }
     }
 

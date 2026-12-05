@@ -3,8 +3,10 @@ package com.targetedentropy.lockers.neoforge.menu;
 import com.targetedentropy.lockers.neoforge.block.LockerBlockEntity;
 import com.targetedentropy.lockers.neoforge.registry.LockersBlocks;
 import com.targetedentropy.lockers.neoforge.registry.LockersMenus;
+import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -46,11 +48,11 @@ public class LockerMenu extends AbstractContainerMenu {
     @Override
     public boolean stillValid(Player player) {
         return stillValid(access, player, LockersBlocks.LOCKER.get())
-                && player instanceof net.minecraft.server.level.ServerPlayer sp
+                && player instanceof ServerPlayer sp
                 && resolveBlockEntity().map(be -> be.canAccess(sp)).orElse(false);
     }
 
-    private java.util.Optional<LockerBlockEntity> resolveBlockEntity() {
+    private Optional<LockerBlockEntity> resolveBlockEntity() {
         return access.evaluate((level, p) -> level.getBlockEntity(p) instanceof LockerBlockEntity be
                 ? be
                 : null);

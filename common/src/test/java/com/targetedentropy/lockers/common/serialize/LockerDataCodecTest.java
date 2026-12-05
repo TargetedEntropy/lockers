@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.targetedentropy.lockers.common.model.AccessControl;
 import com.targetedentropy.lockers.common.model.EquipmentSlot;
+import com.targetedentropy.lockers.common.model.ItemBlob;
 import com.targetedentropy.lockers.common.model.Loadout;
 import com.targetedentropy.lockers.common.model.LockerData;
 import com.targetedentropy.lockers.common.model.SlotId;
@@ -43,13 +44,13 @@ class LockerDataCodecTest {
 
     @Test
     void populatedLoadoutsRoundtrip() {
-        EnumMap<EquipmentSlot, byte[]> eq = new EnumMap<>(EquipmentSlot.class);
-        eq.put(EquipmentSlot.CHEST, new byte[] {1, 2, 3});
-        eq.put(EquipmentSlot.OFFHAND, new byte[] {7, 8});
+        EnumMap<EquipmentSlot, ItemBlob> eq = new EnumMap<>(EquipmentSlot.class);
+        eq.put(EquipmentSlot.CHEST, new ItemBlob(new byte[] {1, 2, 3}));
+        eq.put(EquipmentSlot.OFFHAND, new ItemBlob(new byte[] {7, 8}));
 
-        Map<SlotId, byte[]> acc = new LinkedHashMap<>();
-        acc.put(SlotId.parse("curios:ring/0"), new byte[] {10});
-        acc.put(SlotId.parse("accessories:finger/1"), new byte[] {11, 12});
+        Map<SlotId, ItemBlob> acc = new LinkedHashMap<>();
+        acc.put(SlotId.parse("curios:ring/0"), new ItemBlob(new byte[] {10}));
+        acc.put(SlotId.parse("accessories:finger/1"), new ItemBlob(new byte[] {11, 12}));
 
         Loadout lo = new Loadout("pvp", T1, eq, acc);
         LockerData a = LockerData.fresh(OWNER, "alice", T0)
@@ -123,8 +124,7 @@ class LockerDataCodecTest {
 
     @Test
     void decodeRejectsNonCompoundAccessoryEntry() {
-        EnumMap<EquipmentSlot, byte[]> eq = new EnumMap<>(EquipmentSlot.class);
-        Loadout lo = new Loadout("x", T0, eq, Map.of(SlotId.parse("curios:ring/0"), new byte[]{1}));
+        Loadout lo = new Loadout("x", T0, Map.of(), Map.of(SlotId.parse("curios:ring/0"), new ItemBlob(new byte[]{1})));
         Compound original = LockerDataCodec.encode(LockerData.fresh(OWNER, null, T0).withSlot(0, lo));
 
         // Surgery: grab slot 0 compound, replace its accessories ListTag with a bad entry.

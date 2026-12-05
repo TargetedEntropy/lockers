@@ -2,13 +2,16 @@ package com.targetedentropy.lockers.neoforge;
 
 import com.targetedentropy.lockers.common.compat.AccessoryBridge;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Supplier;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.IntTag;
+import net.minecraft.nbt.LongTag;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.Permissions;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -47,6 +50,23 @@ public final class McCompat {
         return tag.getCompound(key);
     }
 
+    /** The keys of {@code tag}. 26.1: {@code getAllKeys} became {@code keySet}, and the primitive tags became records. */
+    public static Set<String> keys(CompoundTag tag) {
+        return tag.keySet();
+    }
+
+    public static String value(StringTag tag) {
+        return tag.value();
+    }
+
+    public static int value(IntTag tag) {
+        return tag.value();
+    }
+
+    public static long value(LongTag tag) {
+        return tag.value();
+    }
+
     /** Highest buildable Y coordinate (inclusive). */
     public static int maxY(LevelHeightAccessor level) {
         return level.getMaxY();
@@ -58,7 +78,7 @@ public final class McCompat {
     }
 
     /** No Accessories build exists for 26.1.2 yet, so the selector never offers it. */
-    public static Optional<Supplier<AccessoryBridge<ServerPlayer, ItemStack>>> accessoriesBridge() {
+    public static Optional<Supplier<AccessoryBridge<ServerPlayer>>> accessoriesBridge() {
         return Optional.empty();
     }
 }

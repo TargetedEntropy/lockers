@@ -85,11 +85,11 @@ Every clickable / typeable surface, what packet it fires, and what the server do
 | ---------------------- | ------------------------ | ------------------- | ------------------- |
 | Right-click Locker     | (block use)              | (none, vanilla)     | Owner check → open menu → push `SyncLockerPacket`. Non-owners see "This locker belongs to someone else." in the action bar and the menu does not open. |
 | Name field (typing)    | Each keystroke           | (none)              | Local-only until Enter or focus-out. |
-| Name field — Enter     | `Enter` / `Numpad Enter` | `RenameLoadoutPacket` | Validate access → if value differs from server's name and slot is populated, replace the slot's `Loadout.name`. Sync back. |
-| Name field — focus-out | Click outside the field  | `RenameLoadoutPacket` | Same as Enter. |
-| `[Save]` button        | Click                    | `SaveLoadoutPacket` | Capture player's 4 armor slots + offhand + accessories → write into the slot. Auto-name = "Loadout *N*" if the field was blank. **Silent overwrite of existing loadouts.** |
-| `[Load]` button        | Click (only if populated) | `LoadLoadoutPacket` | Apply the loadout to the player. Returns previously-equipped items to the main inventory (drops on the floor if full). See open question 🚩 #1 for how vanilla vs accessory slots differ. |
-| `[X]` button           | Click (only if populated) | `DeleteLoadoutPacket` | Clear the slot. **No confirmation.** |
+| Name field — Enter     | `Enter` / `Numpad Enter` | `LoadoutActionPacket(RENAME)` | Validate access → if value differs from server's name and slot is populated, replace the slot's `Loadout.name`. Sync back. |
+| Name field — focus-out | Click outside the field  | `LoadoutActionPacket(RENAME)` | Same as Enter. |
+| `[Save]` button        | Click                    | `LoadoutActionPacket(SAVE)` | Capture player's 4 armor slots + offhand + accessories → write into the slot. Auto-name = "Loadout *N*" if the field was blank. **Silent overwrite of existing loadouts.** |
+| `[Load]` button        | Click (only if populated) | `LoadoutActionPacket(LOAD)` | Apply the loadout to the player. Returns previously-equipped items to the main inventory (drops on the floor if full). See open question 🚩 #1 for how vanilla vs accessory slots differ. |
+| `[X]` button           | Click (only if populated) | `LoadoutActionPacket(DELETE)` | Clear the slot. **No confirmation.** |
 | Place locker          | Right-click locker item   | (none)              | Owner = placing player. `LockerData.fresh(...)` stamped on `setPlacedBy`. |
 | Break locker          | Mine the block            | (none)              | Drops the locker item. **All saved loadouts are lost.** Ownership and slots do not migrate to the dropped item. |
 
@@ -117,7 +117,7 @@ sequenceDiagram
     Screen->>Player: render 6 rows, all empty
 
     Player->>Screen: equipped diamond chestplate, click Save on row 1
-    Screen->>BE: SaveLoadoutPacket(pos, slot=0, name="Loadout 1")
+    Screen->>BE: LoadoutActionPacket(pos, SAVE, slot=0, name="")
     BE->>BE: capture player's HEAD/CHEST/LEGS/FEET/OFFHAND + accessories
     Note over BE: HEAD/LEGS/FEET empty → omitted from Loadout
     BE->>BE: data = data.withSlot(0, captured)
@@ -156,7 +156,7 @@ sequenceDiagram
     Player->>Screen: type "Mining gear"
     Note over Screen: local edits only; no packets yet
     Player->>Screen: press Enter (or click outside the field)
-    Screen->>BE: RenameLoadoutPacket(pos, slot, "Mining gear")
+    Screen->>BE: LoadoutActionPacket(pos, RENAME, slot, "Mining gear")
     BE->>BE: data = data.withSlot(slot, loadout.withName("Mining gear"))
     BE-->>Screen: SyncLockerPacket
     Screen->>Player: row N now shows "Mining gear"
@@ -262,7 +262,7 @@ Real-world impact is small (Lockers are typically owner-only, so concurrent view
 
 **Current:** `AccessControl` lives in `LockerData` and is part of `LockerData.fresh(...)` defaults. The server can set `defaultAccess` in `CommonConfig`, but a player has no way to flip an *individual* locker between OWNER_ONLY and PUBLIC after placement.
 
-A `RenameLoadoutPacket`-style "ChangeAccessPacket" plus an owner-only toggle in the GUI (hidden from non-owners) would round this out. Not strictly needed for the alpha, but the architecture is already in place server-side.
+A "ChangeAccessPacket" plus an owner-only toggle in the GUI (hidden from non-owners) would round this out. Not strictly needed for the alpha, but the architecture is already in place server-side.
 
 **Recommendation:** add a small `[ Public 🔓 / Private 🔒 ]` toggle in the top-right of the GUI, owner-only, gated server-side via `AccessPolicy.canModifyAccess(...)` (already exists, currently has no caller).
 

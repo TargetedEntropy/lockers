@@ -4,25 +4,20 @@ import com.targetedentropy.lockers.common.model.AccessControl;
 import com.targetedentropy.lockers.neoforge.McCompat;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.neoforged.neoforge.network.codec.NeoForgeStreamCodecs;
 
-/**
- * C2S: owner toggling the Locker's access control between OWNER_ONLY and PUBLIC.
- * Server validates the request via {@code AccessPolicy.canModifyAccess} which
- * is owner-only (or ops-bypass).
- */
+/** C2S: the owner switching the Locker between OWNER_ONLY and PUBLIC. */
 public record ChangeAccessPacket(BlockPos pos, AccessControl access) implements CustomPacketPayload {
 
-    public static final Type<ChangeAccessPacket> TYPE =
-            new Type<>(McCompat.id("change_access"));
+    public static final Type<ChangeAccessPacket> TYPE = new Type<>(McCompat.id("change_access"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, ChangeAccessPacket> STREAM_CODEC =
             StreamCodec.composite(
                     BlockPos.STREAM_CODEC, ChangeAccessPacket::pos,
-                    ByteBufCodecs.STRING_UTF8, p -> p.access().name(),
-                    (pos, name) -> new ChangeAccessPacket(pos, AccessControl.valueOf(name)));
+                    NeoForgeStreamCodecs.enumCodec(AccessControl.class), ChangeAccessPacket::access,
+                    ChangeAccessPacket::new);
 
     @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
 }

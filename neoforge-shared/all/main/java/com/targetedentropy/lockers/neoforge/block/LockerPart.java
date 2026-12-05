@@ -3,31 +3,25 @@ package com.targetedentropy.lockers.neoforge.block;
 import net.minecraft.util.StringRepresentable;
 
 /**
- * Which slice of the 3-tall Locker structure a given block-position represents.
- * <ul>
- *   <li>{@code BOTTOM} — has the {@link LockerBlockEntity} and renders the
- *       full 3-block-tall visual model.</li>
- *   <li>{@code MIDDLE}, {@code TOP} — invisible solid placeholders that
- *       prevent blocks from being placed in the upper visual cells. They
- *       carry no BE; right-click forwards to {@code BOTTOM}.</li>
- * </ul>
+ * Which cell of the 3-tall Locker structure a block position is. Each part
+ * renders its own slice of the model and is solid. Only {@code BOTTOM} has
+ * the {@link LockerBlockEntity}; right-click on any part forwards to it.
  */
 public enum LockerPart implements StringRepresentable {
-    BOTTOM("bottom"),
-    MIDDLE("middle"),
-    TOP("top");
+    BOTTOM("bottom", 0),
+    MIDDLE("middle", 1),
+    TOP("top", 2);
 
     private final String name;
-    LockerPart(String name) { this.name = name; }
+    private final int heightAboveBottom;
+
+    LockerPart(String name, int heightAboveBottom) {
+        this.name = name;
+        this.heightAboveBottom = heightAboveBottom;
+    }
 
     @Override public String getSerializedName() { return name; }
 
-    /** Vertical offset (in blocks) from this part to the BOTTOM. */
-    public int offsetToBottom() {
-        return switch (this) {
-            case BOTTOM -> 0;
-            case MIDDLE -> -1;
-            case TOP -> -2;
-        };
-    }
+    /** How many blocks above the BOTTOM cell this part sits. */
+    public int heightAboveBottom() { return heightAboveBottom; }
 }

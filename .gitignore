@@ -62,3 +62,6 @@ forge-*-userdev/
 *.env
 .env.*
 secrets.properties
+
+# Kotlin compiler data (build-logic)
+.kotlin/

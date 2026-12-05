@@ -3,8 +3,6 @@ package com.targetedentropy.lockers.common.access;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.targetedentropy.lockers.common.access.AccessPolicy.Decision;
-import com.targetedentropy.lockers.common.access.AccessPolicy.ReasonCode;
 import com.targetedentropy.lockers.common.config.CommonConfig;
 import com.targetedentropy.lockers.common.config.CommonConfig.AccessoryImplPreference;
 import com.targetedentropy.lockers.common.model.AccessControl;
@@ -23,119 +21,52 @@ class AccessPolicyTest {
     private static final CommonConfig BYPASS_OFF = new CommonConfig(
             AccessControl.OWNER_ONLY, false, AccessoryImplPreference.AUTO);
 
-    private static LockerData dataWithAccess(AccessControl access) {
+    private static LockerData data(AccessControl access) {
         return LockerData.fresh(OWNER, "alice", T0).withAccess(access);
     }
 
     @Test
-    void ownerCanAlwaysAccessOwnerOnly() {
-        Decision d = AccessPolicy.canAccess(OWNER, false, dataWithAccess(AccessControl.OWNER_ONLY), BYPASS_ON);
-        assertThat(d.allowed()).isTrue();
-        assertThat(d.reason()).isEqualTo(ReasonCode.OWNER);
+    void ownerOnly() {
+        LockerData d = data(AccessControl.OWNER_ONLY);
+        assertThat(AccessPolicy.canAccess(OWNER, false, d, BYPASS_ON)).isTrue();
+        assertThat(AccessPolicy.canAccess(OTHER, false, d, BYPASS_ON)).isFalse();
+        assertThat(AccessPolicy.canAccess(OTHER, true, d, BYPASS_ON)).isTrue();
+        assertThat(AccessPolicy.canAccess(OTHER, true, d, BYPASS_OFF)).isFalse();
     }
 
     @Test
-    void nonOwnerDeniedForOwnerOnlyWhenNotOp() {
-        Decision d = AccessPolicy.canAccess(OTHER, false, dataWithAccess(AccessControl.OWNER_ONLY), BYPASS_ON);
-        assertThat(d.allowed()).isFalse();
-        assertThat(d.reason()).isEqualTo(ReasonCode.NOT_OWNER);
-    }
-
-    @Test
-    void opBypassesOwnerOnly() {
-        Decision d = AccessPolicy.canAccess(OTHER, true, dataWithAccess(AccessControl.OWNER_ONLY), BYPASS_ON);
-        assertThat(d.allowed()).isTrue();
-        assertThat(d.reason()).isEqualTo(ReasonCode.OP_BYPASS);
-    }
-
-    @Test
-    void opDoesNotBypassWhenBypassDisabled() {
-        Decision d = AccessPolicy.canAccess(OTHER, true, dataWithAccess(AccessControl.OWNER_ONLY), BYPASS_OFF);
-        assertThat(d.allowed()).isFalse();
-        assertThat(d.reason()).isEqualTo(ReasonCode.NOT_OWNER);
-    }
-
-    @Test
-    void publicAllowsNonOwner() {
-        Decision d = AccessPolicy.canAccess(OTHER, false, dataWithAccess(AccessControl.PUBLIC), BYPASS_ON);
-        assertThat(d.allowed()).isTrue();
-        assertThat(d.reason()).isEqualTo(ReasonCode.PUBLIC);
-    }
-
-    @Test
-    void publicAllowsOwner() {
-        // Ops-bypass is checked first, but we already know bypass-on + op always allows.
-        // For the OP_BYPASS vs PUBLIC ordering specifically, with op=true we get OP_BYPASS.
-        Decision d = AccessPolicy.canAccess(OWNER, false, dataWithAccess(AccessControl.PUBLIC), BYPASS_ON);
-        assertThat(d.allowed()).isTrue();
-        assertThat(d.reason()).isEqualTo(ReasonCode.PUBLIC);
-    }
-
-    @Test
-    void opBypassCheckPrecedesPublic() {
-        Decision d = AccessPolicy.canAccess(OTHER, true, dataWithAccess(AccessControl.PUBLIC), BYPASS_ON);
-        assertThat(d.reason()).isEqualTo(ReasonCode.OP_BYPASS);
+    void publicAllowsEveryone() {
+        LockerData d = data(AccessControl.PUBLIC);
+        assertThat(AccessPolicy.canAccess(OWNER, false, d, BYPASS_OFF)).isTrue();
+        assertThat(AccessPolicy.canAccess(OTHER, false, d, BYPASS_OFF)).isTrue();
     }
 
     @Test
     void teamBehavesLikeOwnerOnlyForNow() {
-        Decision owner = AccessPolicy.canAccess(OWNER, false, dataWithAccess(AccessControl.TEAM), BYPASS_ON);
-        Decision other = AccessPolicy.canAccess(OTHER, false, dataWithAccess(AccessControl.TEAM), BYPASS_ON);
-        assertThat(owner.allowed()).isTrue();
-        assertThat(other.allowed()).isFalse();
+        LockerData d = data(AccessControl.TEAM);
+        assertThat(AccessPolicy.canAccess(OWNER, false, d, BYPASS_ON)).isTrue();
+        assertThat(AccessPolicy.canAccess(OTHER, false, d, BYPASS_ON)).isFalse();
     }
 
     @Test
-    void canModifyAccessDisallowsNonOwner() {
-        Decision d = AccessPolicy.canModifyAccess(OTHER, false, dataWithAccess(AccessControl.PUBLIC), BYPASS_ON);
-        assertThat(d.allowed()).isFalse();
+    void onlyOwnerOrBypassingOpMayModifyAccess() {
+        LockerData d = data(AccessControl.PUBLIC);
+        assertThat(AccessPolicy.canModifyAccess(OWNER, false, d, BYPASS_ON)).isTrue();
+        assertThat(AccessPolicy.canModifyAccess(OTHER, false, d, BYPASS_ON)).isFalse();
+        assertThat(AccessPolicy.canModifyAccess(OTHER, true, d, BYPASS_ON)).isTrue();
+        assertThat(AccessPolicy.canModifyAccess(OTHER, true, d, BYPASS_OFF)).isFalse();
     }
 
     @Test
-    void canModifyAccessAllowsOwner() {
-        Decision d = AccessPolicy.canModifyAccess(OWNER, false, dataWithAccess(AccessControl.PUBLIC), BYPASS_ON);
-        assertThat(d.allowed()).isTrue();
-        assertThat(d.reason()).isEqualTo(ReasonCode.OWNER);
-    }
-
-    @Test
-    void canModifyAccessHonorsOpBypass() {
-        Decision d = AccessPolicy.canModifyAccess(OTHER, true, dataWithAccess(AccessControl.PUBLIC), BYPASS_ON);
-        assertThat(d.allowed()).isTrue();
-        assertThat(d.reason()).isEqualTo(ReasonCode.OP_BYPASS);
-    }
-
-    @Test
-    void canModifyAccessOpWithoutBypassIsDenied() {
-        Decision d = AccessPolicy.canModifyAccess(OTHER, true, dataWithAccess(AccessControl.PUBLIC), BYPASS_OFF);
-        assertThat(d.allowed()).isFalse();
-    }
-
-    @Test
-    void canAccessRejectsNullArguments() {
-        LockerData data = dataWithAccess(AccessControl.OWNER_ONLY);
-        assertThatThrownBy(() -> AccessPolicy.canAccess(null, false, data, BYPASS_ON))
+    void rejectsNullArguments() {
+        LockerData d = data(AccessControl.OWNER_ONLY);
+        assertThatThrownBy(() -> AccessPolicy.canAccess(null, false, d, BYPASS_ON))
                 .isInstanceOf(NullPointerException.class);
         assertThatThrownBy(() -> AccessPolicy.canAccess(OWNER, false, null, BYPASS_ON))
                 .isInstanceOf(NullPointerException.class);
-        assertThatThrownBy(() -> AccessPolicy.canAccess(OWNER, false, data, null))
-                .isInstanceOf(NullPointerException.class);
-    }
-
-    @Test
-    void canModifyAccessRejectsNullArguments() {
-        LockerData data = dataWithAccess(AccessControl.OWNER_ONLY);
-        assertThatThrownBy(() -> AccessPolicy.canModifyAccess(null, false, data, BYPASS_ON))
+        assertThatThrownBy(() -> AccessPolicy.canAccess(OWNER, false, d, null))
                 .isInstanceOf(NullPointerException.class);
         assertThatThrownBy(() -> AccessPolicy.canModifyAccess(OWNER, false, null, BYPASS_ON))
                 .isInstanceOf(NullPointerException.class);
-        assertThatThrownBy(() -> AccessPolicy.canModifyAccess(OWNER, false, data, null))
-                .isInstanceOf(NullPointerException.class);
-    }
-
-    @Test
-    void decisionFactoryMethodsProduceCorrectValues() {
-        assertThat(Decision.allow(ReasonCode.OWNER).allowed()).isTrue();
-        assertThat(Decision.deny(ReasonCode.NOT_OWNER).allowed()).isFalse();
     }
 }

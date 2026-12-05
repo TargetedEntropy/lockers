@@ -14,7 +14,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 @EventBusSubscriber(modid = LockersMod.MOD_ID)
 public final class LockersNetwork {
 
-    private static final String PROTOCOL_VERSION = "1";
+    private static final String PROTOCOL_VERSION = "2";
 
     private LockersNetwork() {}
 
@@ -22,10 +22,7 @@ public final class LockersNetwork {
     public static void register(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar r = event.registrar(LockersMod.MOD_ID).versioned(PROTOCOL_VERSION);
 
-        r.playToServer(SaveLoadoutPacket.TYPE,   SaveLoadoutPacket.STREAM_CODEC,   LockerPayloadHandler::handleSave);
-        r.playToServer(LoadLoadoutPacket.TYPE,   LoadLoadoutPacket.STREAM_CODEC,   LockerPayloadHandler::handleLoad);
-        r.playToServer(RenameLoadoutPacket.TYPE, RenameLoadoutPacket.STREAM_CODEC, LockerPayloadHandler::handleRename);
-        r.playToServer(DeleteLoadoutPacket.TYPE, DeleteLoadoutPacket.STREAM_CODEC, LockerPayloadHandler::handleDelete);
+        r.playToServer(LoadoutActionPacket.TYPE, LoadoutActionPacket.STREAM_CODEC, LockerPayloadHandler::handleLoadoutAction);
         r.playToServer(ChangeAccessPacket.TYPE,  ChangeAccessPacket.STREAM_CODEC,  LockerPayloadHandler::handleChangeAccess);
 
         r.playToClient(SyncLockerPacket.TYPE,    SyncLockerPacket.STREAM_CODEC,    LockerPayloadHandler::handleSync);
