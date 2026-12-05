@@ -10,6 +10,14 @@ on:
         description: "Git ref to build (tag/branch/SHA)"
         required: true
         default: "main"
+      only:
+        description: "Publish only these jars, e.g. 'neoforge-1.21.1 fabric-26.3' (empty: all)"
+        required: false
+        default: ""
+      platforms:
+        description: "Stores to publish to: 'curseforge', 'modrinth' or both"
+        required: false
+        default: "curseforge modrinth"
 
 concurrency:
   group: release-${{ github.ref }}
@@ -73,6 +81,8 @@ jobs:
     name: Create GitHub Release
     runs-on: ubuntu-latest
     needs: build
+    # A manual run re-publishes an existing release's jars; the release exists.
+    if: github.event_name == 'push'
     steps:
       - uses: actions/checkout@v6
       - name: Download all jars
@@ -132,13 +142,19 @@ jobs:
       # Publishes to whichever platforms have secrets/vars configured.
       # Missing CURSEFORGE_TOKEN / MODRINTH_TOKEN cause the action to skip
       # that platform silently rather than fail the whole job.
+      # A manual run can pick jars (`only`) and stores (`platforms`); an empty
+      # token makes mc-publish skip that store.
       - name: Publish
+        if: inputs.only == '' || contains(format(' {0} ', inputs.only), format(' {0}-{1} ', matrix.loader, matrix.mc_version))
         uses: Kir-Antipov/mc-publish@v3
         with:
           curseforge-id: ${{ vars.CURSEFORGE_PROJECT_ID }}
-          curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
+          curseforge-token: ${{ contains(inputs.platforms || 'curseforge', 'curseforge') && secrets.CURSEFORGE_TOKEN || '' }}
           modrinth-id: ${{ vars.MODRINTH_PROJECT_ID }}
-          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
+          modrinth-token: ${{ contains(inputs.platforms || 'modrinth', 'modrinth') && secrets.MODRINTH_TOKEN || '' }}
+          # Un-featuring older versions needs a write scope the token lacks
+          # (401 on v0.3.0-alpha.1 for MC versions that had older releases).
+          modrinth-unfeature-mode: none
           files: dist/*.jar
           name: "Lockers ${{ needs.build.outputs.mod_version }} for ${{ matrix.loader == 'fabric' && 'Fabric' || 'NeoForge' }} ${{ matrix.mc_version }}"
           # Unique per jar: one mod_version ships for several MC versions and loaders.
