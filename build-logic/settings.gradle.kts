@@ -2,6 +2,7 @@ dependencyResolutionManagement {
     repositories {
         gradlePluginPortal()
         maven("https://maven.neoforged.net/releases") { name = "NeoForged" }
+        maven("https://maven.fabricmc.net/") { name = "Fabric" }
     }
     versionCatalogs {
         create("libs") { from(files("../gradle/libs.versions.toml")) }

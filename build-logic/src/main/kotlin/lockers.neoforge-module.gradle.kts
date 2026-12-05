@@ -1,40 +1,19 @@
-// Convention for a `neoforge-<mc>` module. The MC version comes from the
-// project name; everything that differs per version is a gradle.properties
-// entry suffixed with it (e.g. `neoforge_version_1_21_1`), or the module's
-// `lockers { sharedTrees(...) }` call. See CLAUDE.md.
+// Convention for a `neoforge-<mc>` module: ModDevGradle on top of
+// lockers.mod-base. Versions are the gradle.properties entries suffixed with
+// the MC version (e.g. `neoforge_version_1_21_1`). See CLAUDE.md.
 
 plugins {
-    java
+    id("lockers.mod-base")
     id("net.neoforged.moddev")
 }
 
-val mcVersion: String = project.name.removePrefix("neoforge-")
-val suffix = mcVersion.replace('.', '_')
+val module = the<ModModule>()
+val suffix = module.mcVersion.replace('.', '_')
 fun versioned(key: String) = providers.gradleProperty("${key}_$suffix")
-fun prop(key: String): String = providers.gradleProperty(key).get()
-
-val modId = prop("mod_id")
-val modVersion = prop("mod_version")
+val modId = providers.gradleProperty("mod_id").get()
 val parchmentMc = versioned("parchment_mc").orNull
 val accessoriesVersion = versioned("accessories_version").orNull
-val javaVersion = versioned("java_version").orElse("21").get().toInt()
-
-extensions.create<LockersModuleExtension>("lockers", project)
-
-// Jar name: <mod-id>-neoforge-<mod-version>+<mc-version>.jar. The `+` is
-// semver build metadata, separating jars of one mod_version built for
-// different MC versions.
-version = "$modVersion+$mcVersion"
-base {
-    archivesName.set("$modId-neoforge")
-}
-
-java {
-    toolchain.languageVersion.set(JavaLanguageVersion.of(javaVersion))
-}
-tasks.withType<JavaCompile>().configureEach {
-    options.release.set(javaVersion)
-}
+val clientArgs = providers.gradleProperty("lockers.clientArgs").orNull?.split(' ')?.filter(String::isNotEmpty).orEmpty()
 
 repositories {
     maven("https://maven.theillusivec4.top/") { name = "Illusive Soulworks (Curios)" }
@@ -48,10 +27,8 @@ repositories {
 }
 
 sourceSets {
-    main {
-        resources.srcDir(rootProject.layout.projectDirectory.dir("common-resources"))
-    }
     create("gametest") {
+        java.srcDirs(module.treeDirs("gametest"))
         compileClasspath += sourceSets.main.get().output
         runtimeClasspath += sourceSets.main.get().output
     }
@@ -68,7 +45,6 @@ configurations {
 neoForge {
     setVersion(versioned("neoforge_version").get())
 
-    // Put NeoForge + Minecraft on the gametest source set's classpath.
     addModdingDependenciesTo(sourceSets.named("gametest").get())
 
     if (parchmentMc != null) {
@@ -92,6 +68,8 @@ neoForge {
         register("client") {
             client()
             gameDirectory.set(layout.projectDirectory.dir("run/client"))
+            // e.g. -Plockers.clientArgs="--username Tester --quickPlayMultiplayer localhost:25565"
+            programArguments.addAll(clientArgs)
             systemProperty("neoforge.enabledGameTestNamespaces", modId)
         }
         register("server") {
@@ -104,53 +82,12 @@ neoForge {
             gameDirectory.set(layout.projectDirectory.dir("run/gameTestServer"))
             systemProperty("neoforge.enabledGameTestNamespaces", modId)
         }
-        register("data") {
-            data()
-            gameDirectory.set(layout.projectDirectory.dir("run/data"))
-            programArguments.addAll(
-                "--mod", modId,
-                "--all",
-                "--output", layout.projectDirectory.dir("src/generated/resources").asFile.absolutePath,
-                "--existing", layout.projectDirectory.dir("src/main/resources").asFile.absolutePath,
-                "--existing", rootProject.layout.projectDirectory.dir("common-resources").asFile.absolutePath,
-            )
-        }
     }
 }
 
 dependencies {
-    implementation(project(":common"))
-
     compileOnly("top.theillusivec4.curios:curios-neoforge:${versioned("curios_version").get()}")
     if (accessoriesVersion != null) {
         compileOnly("io.wispforest:accessories-neoforge:$accessoriesVersion")
-    }
-}
-
-// Merge `common`'s compiled classes into the mod jar. Without this the
-// published jar references com.targetedentropy.lockers.common.* classes that
-// are not on the runtime classpath, and FML fails the mod with
-// NoClassDefFoundError on construction.
-tasks.jar {
-    dependsOn(project(":common").tasks.named("jar"))
-    from(project(":common").sourceSets.main.get().output)
-    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
-}
-
-tasks.processResources {
-    val replacements = mapOf(
-        "mod_id" to modId,
-        "mod_name" to prop("mod_name"),
-        "mod_version" to modVersion,
-        "mod_license" to prop("mod_license"),
-        "mod_authors" to prop("mod_authors"),
-        "mod_description" to prop("mod_description"),
-        "mc_version_range" to versioned("mc_version_range").get(),
-        "neoforge_version_range" to versioned("neoforge_version_range").get(),
-        "loader_version_range" to "[4,)",
-    )
-    inputs.properties(replacements)
-    filesMatching(listOf("META-INF/neoforge.mods.toml", "pack.mcmeta")) {
-        expand(replacements)
     }
 }

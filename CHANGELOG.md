@@ -6,8 +6,31 @@ All notable changes to Lockers will be documented here. Format follows
 
 ## [Unreleased]
 
+## [0.3.0-alpha.1] — 2026-12-05
+
+### Added
+
+- **Fabric support.** Lockers now runs on Fabric (with Fabric API) as well
+  as NeoForge. Same block, same GUI, same loadouts. On Fabric the settings
+  are in `config/lockers.properties`.
+- **More Minecraft versions.** Each of these now has a NeoForge and a Fabric
+  build: 1.21.1, 1.21.4, 1.21.5, 1.21.8, 1.21.10, 1.21.11, 26.1.2, 26.2
+  and 26.3.
+- **Accessories on Fabric** (1.21.1 to 1.21.10, where Accessories has a
+  release), and Curios on every NeoForge version.
+- **The Locker screen works on Minecraft 26.x.** It was a blank placeholder
+  on 26.1.2 before.
+- `config/lockers-startup.toml` (NeoForge): `default_access` (whether new
+  Lockers start private or public), `ops_bypass_ownership`, and
+  `preferred_accessory_impl` (AUTO, CURIOS, ACCESSORIES or NONE). Changes
+  apply after a restart.
+
 ### Fixed
 
+- **The Locker can be crafted.** The recipe (8 iron ingots around a diamond)
+  was in a folder Minecraft 1.21 no longer reads, so it never loaded.
+- **The Locker item has its model on 1.21.4 and later** instead of the
+  missing-texture cube.
 - **Loading a loadout no longer deletes accessories that can't be equipped.**
   Before, if a loadout had Curios or Accessories items saved and the server
   had since removed that mod, switched to the other one, or no longer had
@@ -16,12 +39,6 @@ All notable changes to Lockers will be documented here. Format follows
 - A Locker item whose saved data can't be read is still placed as an empty
   Locker, but the server log now records the full saved data so an admin
   can recover the gear.
-
-### Added
-
-- `config/lockers-startup.toml`: `default_access` (whether new Lockers start
-  private or public), `ops_bypass_ownership`, and `preferred_accessory_impl`
-  (AUTO, CURIOS, ACCESSORIES or NONE). Changes apply after a restart.
 
 ### Changed
 
