@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "${mod_id}",
+  "version": "${mod_version}",
+  "name": "${mod_name}",
+  "description": "${mod_description}",
+  "authors": ["${mod_authors}"],
+  "contact": {
+    "homepage": "https://github.com/targetedentropy/lockers",
+    "sources": "https://github.com/targetedentropy/lockers",
+    "issues": "https://github.com/targetedentropy/lockers/issues"
+  },
+  "license": "${mod_license}",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.targetedentropy.lockers.fabric.LockersFabric"],
+    "client": ["com.targetedentropy.lockers.fabric.client.LockersFabricClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "fabric-api": "*",
+    "minecraft": "${mc_semver_range}",
+    "java": ">=${java_version}"
+  },
+  "suggests": {
+    "accessories": "*"
+  }
+}

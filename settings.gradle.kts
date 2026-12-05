@@ -5,6 +5,9 @@ pluginManagement {
         maven("https://maven.neoforged.net/releases") {
             name = "NeoForged"
         }
+        maven("https://maven.fabricmc.net/") {
+            name = "Fabric"
+        }
     }
 }
 
@@ -14,9 +17,15 @@ plugins {
 
 rootProject.name = "lockers"
 
-include(
-    ":common",
-    ":neoforge-1.21.1",
-    ":neoforge-1.21.4",
-    ":neoforge-26.1.2",
-)
+// MC versions built for every loader. A module is `<loader>-<mc version>`;
+// its build script only applies the loader's convention plugin, which takes
+// everything else from the name, gradle.properties and shared/.
+val mcVersions = listOf("1.21.1", "1.21.4", "26.1.2")
+val loaders = listOf("neoforge", "fabric")
+
+include(":common")
+for (loader in loaders) {
+    for (mc in mcVersions) {
+        include(":$loader-$mc")
+    }
+}
