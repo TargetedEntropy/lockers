@@ -4,6 +4,7 @@ import com.targetedentropy.lockers.common.loadout.SlotStore;
 import com.targetedentropy.lockers.common.model.EquipmentSlot;
 import com.targetedentropy.lockers.common.model.ItemBlob;
 import com.targetedentropy.lockers.mc.nbt.ItemStackSerializer;
+import com.targetedentropy.lockers.mc.version.Inventories;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.Optional;
@@ -58,10 +59,7 @@ public final class ServerPlayerEquipment implements SlotStore<ServerPlayer, Equi
      */
     public static void give(ServerPlayer player, ItemBlob stack) {
         ItemStackSerializer.decode(stack, registries(player)).ifPresentOrElse(
-                item -> {
-                    if (item.isEmpty()) return;
-                    if (!player.getInventory().add(item)) player.drop(item, false);
-                },
+                item -> Inventories.giveOrDrop(player, item),
                 () -> LOG.warn("Could not restore an item ({} bytes) for {}: it no longer parses,"
                         + " most likely because its mod was removed", stack.length(),
                         player.getName().getString()));

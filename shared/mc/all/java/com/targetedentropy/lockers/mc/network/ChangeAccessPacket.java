@@ -1,7 +1,7 @@
 package com.targetedentropy.lockers.mc.network;
 
 import com.targetedentropy.lockers.common.model.AccessControl;
-import com.targetedentropy.lockers.mc.McCompat;
+import com.targetedentropy.lockers.mc.version.Ids;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -10,7 +10,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 /** C2S: the owner switching the Locker between OWNER_ONLY and PUBLIC. */
 public record ChangeAccessPacket(BlockPos pos, AccessControl access) implements CustomPacketPayload {
 
-    public static final Type<ChangeAccessPacket> TYPE = new Type<>(McCompat.id("change_access"));
+    public static final Type<ChangeAccessPacket> TYPE = new Type<>(Ids.id("change_access"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, ChangeAccessPacket> STREAM_CODEC =
             StreamCodec.composite(

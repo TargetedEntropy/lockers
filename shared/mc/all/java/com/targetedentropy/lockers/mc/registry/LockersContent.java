@@ -1,6 +1,6 @@
 package com.targetedentropy.lockers.mc.registry;
 
-import com.targetedentropy.lockers.mc.McCompat;
+import com.targetedentropy.lockers.mc.version.Blocks;
 import com.targetedentropy.lockers.mc.block.LockerBlock;
 import com.targetedentropy.lockers.mc.block.LockerBlockEntity;
 import com.targetedentropy.lockers.mc.menu.LockerMenu;
@@ -33,13 +33,13 @@ public final class LockersContent {
 
     public static void register(Platform p) {
         LOCKER = p.register(BuiltInRegistries.BLOCK, "locker", () -> new LockerBlock(
-                McCompat.blockProperties("locker")
+                Blocks.properties("locker")
                         .mapColor(MapColor.METAL)
                         .strength(5.0F, 1200.0F)
                         .requiresCorrectToolForDrops()
                         .sound(SoundType.METAL)));
         LOCKER_ITEM = p.register(BuiltInRegistries.ITEM, "locker",
-                () -> McCompat.blockItem(LOCKER.get(), "locker"));
+                () -> Blocks.blockItem(LOCKER.get(), "locker"));
         LOCKER_BLOCK_ENTITY = p.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, "locker",
                 () -> p.blockEntityType(LockerBlockEntity::new, LOCKER.get()));
         LOCKER_MENU = p.register(BuiltInRegistries.MENU, "locker", p::lockerMenuType);

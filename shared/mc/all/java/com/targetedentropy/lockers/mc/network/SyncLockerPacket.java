@@ -1,7 +1,7 @@
 package com.targetedentropy.lockers.mc.network;
 
 import com.targetedentropy.lockers.common.model.LockerData;
-import com.targetedentropy.lockers.mc.McCompat;
+import com.targetedentropy.lockers.mc.version.Ids;
 import com.targetedentropy.lockers.mc.nbt.LockerDataNbt;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -15,7 +15,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  */
 public record SyncLockerPacket(BlockPos pos, LockerData data) implements CustomPacketPayload {
 
-    public static final Type<SyncLockerPacket> TYPE = new Type<>(McCompat.id("sync_locker"));
+    public static final Type<SyncLockerPacket> TYPE = new Type<>(Ids.id("sync_locker"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, SyncLockerPacket> STREAM_CODEC =
             StreamCodec.composite(

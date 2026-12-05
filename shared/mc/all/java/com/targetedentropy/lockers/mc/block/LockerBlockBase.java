@@ -1,7 +1,10 @@
 package com.targetedentropy.lockers.mc.block;
 
 import com.targetedentropy.lockers.common.model.LockerData;
-import com.targetedentropy.lockers.mc.McCompat;
+import com.targetedentropy.lockers.mc.version.Blocks;
+import com.targetedentropy.lockers.mc.version.Nbt;
+import com.targetedentropy.lockers.mc.version.Overlays;
+import com.targetedentropy.lockers.mc.version.Profiles;
 import com.targetedentropy.lockers.mc.menu.LockerMenu;
 import com.targetedentropy.lockers.mc.nbt.LockerDataNbt;
 import com.targetedentropy.lockers.mc.Lockers;
@@ -90,7 +93,7 @@ public abstract class LockerBlockBase extends BaseEntityBlock {
         BlockPos pos = ctx.getClickedPos();
         Level level = ctx.getLevel();
         // Need 2 cells of headroom above the clicked position for MIDDLE + TOP.
-        if (pos.getY() >= McCompat.maxY(level) - 1) return null;
+        if (pos.getY() >= Blocks.maxY(level) - 1) return null;
         if (!level.getBlockState(pos.above()).canBeReplaced(ctx)) return null;
         if (!level.getBlockState(pos.above(2)).canBeReplaced(ctx)) return null;
 
@@ -115,7 +118,7 @@ public abstract class LockerBlockBase extends BaseEntityBlock {
         Optional<LockerData> restored = readLockerData(stack);
         if (restored.isPresent()) {
             be.replaceData(placer instanceof ServerPlayer sp
-                    ? restored.get().withOwner(sp.getUUID(), McCompat.profileName(sp))
+                    ? restored.get().withOwner(sp.getUUID(), Profiles.name(sp))
                     : restored.get());
         } else if (placer instanceof ServerPlayer sp) {
             be.initOnPlace(sp);
@@ -205,7 +208,7 @@ public abstract class LockerBlockBase extends BaseEntityBlock {
         LockerBlockEntity be = lockerAt(level, bottomPos).orElse(null);
         if (be == null) return InteractionResult.PASS;  // structure broken
         if (!be.canAccess(sp)) {
-            McCompat.overlay(sp, Component.translatable("message.lockers.not_owner"));
+            Overlays.show(sp, Component.translatable("message.lockers.not_owner"));
             return InteractionResult.CONSUME;
         }
         Lockers.platform().openLockerMenu(sp, new LockerMenuProvider(be), bottomPos);
@@ -260,7 +263,7 @@ public abstract class LockerBlockBase extends BaseEntityBlock {
     public static Optional<LockerData> readLockerData(ItemStack stack) {
         CustomData cd = stack.get(DataComponents.CUSTOM_DATA);
         if (cd == null) return Optional.empty();
-        Optional<CompoundTag> tag = McCompat.compound(cd.copyTag(), STORAGE_KEY);
+        Optional<CompoundTag> tag = Nbt.compound(cd.copyTag(), STORAGE_KEY);
         try {
             return tag.map(LockerDataNbt::decode);
         } catch (IllegalStateException | IllegalArgumentException e) {

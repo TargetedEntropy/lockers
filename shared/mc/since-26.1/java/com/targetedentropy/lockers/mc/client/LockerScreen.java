@@ -2,37 +2,70 @@ package com.targetedentropy.lockers.mc.client;
 
 import com.targetedentropy.lockers.mc.menu.LockerMenu;
 import com.targetedentropy.lockers.mc.network.SyncLockerPacket;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 
 /**
- * 26.1.2 STUB.
- * <p>
- * The 26.1.2 client rendering pipeline replaced {@code GuiGraphics} with
- * {@code GuiGraphicsExtractor} (extract-then-render paradigm) and made
- * {@code imageWidth}/{@code imageHeight} final fields set via a 5-arg
- * super-constructor. The pre-26.1.2 {@code LockerScreen} (used in the
- * 1.21.1 / 1.21.4 modules) imperatively drew widgets and called
- * {@code GuiGraphics.fill / drawString}; that whole approach no longer
- * works on this MC line.
- * <p>
- * This stub opens as a blank container screen and consumes
- * {@link SyncLockerPacket} on the wire without crashing, so the
- * server-side block + BE + networking can be exercised end-to-end.
- * The full GUI port is tracked as a follow-up.
+ * The Locker GUI for MC 26.1 and later: 26.1 replaced {@code GuiGraphics}
+ * with the extract-then-render {@link GuiGraphicsExtractor} and made the
+ * screen size constructor arguments. All behaviour is in {@link LockerPanel}.
  */
 public class LockerScreen extends AbstractContainerScreen<LockerMenu> {
 
+    private final LockerPanel panel;
+
     public LockerScreen(LockerMenu menu, Inventory playerInv, Component title) {
-        // 26.1.2: imageWidth / imageHeight are final and must be passed via the
-        // 5-arg constructor. 256x184 matches the pre-26.1.2 layout.
-        super(menu, playerInv, title, 256, 184);
-        this.inventoryLabelY = -10000;
+        super(menu, playerInv, title, LockerPanel.WIDTH, LockerPanel.HEIGHT);
+        this.panel = new LockerPanel(menu.getPos());
     }
 
-    /** Called by the network handler — placeholder so packets don't crash. */
+    @Override
+    protected void init() {
+        super.init();
+        panel.init(font, leftPos, topPos, this::addRenderableWidget);
+    }
+
     public void onSync(SyncLockerPacket pkt) {
-        // TODO: render the loadout grid once the GuiGraphicsExtractor port lands.
+        panel.onSync(pkt);
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        if (event.isConfirmation() && panel.onEnter()) {
+            return true;
+        }
+        return super.keyPressed(event);
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        panel.onClick(event.x(), event.y());
+        return super.mouseClicked(event, doubleClick);
+    }
+
+    @Override
+    public void containerTick() {
+        super.containerTick();
+        panel.tick();
+    }
+
+    @Override
+    public void extractBackground(GuiGraphicsExtractor gfx, int mouseX, int mouseY, float partialTicks) {
+        super.extractBackground(gfx, mouseX, mouseY, partialTicks);
+        gfx.fill(leftPos, topPos, leftPos + imageWidth, topPos + imageHeight, LockerPanel.BACKGROUND);
+        gfx.fill(leftPos, topPos, leftPos + imageWidth, topPos + 1, LockerPanel.TOP_EDGE);
+        gfx.fill(leftPos, topPos + imageHeight - 1, leftPos + imageWidth, topPos + imageHeight, LockerPanel.BOTTOM_EDGE);
+    }
+
+    @Override
+    protected void extractLabels(GuiGraphicsExtractor gfx, int mouseX, int mouseY) {
+        gfx.text(font, title, 8, 8, LockerPanel.TEXT, false);
+        for (LockerPanel.Label label : panel.labels()) {
+            gfx.text(font, label.text(), label.x(), label.y(), LockerPanel.TEXT, false);
+        }
     }
 }

@@ -1,7 +1,7 @@
 package com.targetedentropy.lockers.mc.nbt;
 
 import com.targetedentropy.lockers.common.serialize.DataTag;
-import com.targetedentropy.lockers.mc.McCompat;
+import com.targetedentropy.lockers.mc.version.Nbt;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -18,7 +18,7 @@ import net.minecraft.nbt.Tag;
  * Bidirectional adapter between {@link DataTag} (from {@code common}) and
  * Minecraft's {@code net.minecraft.nbt.*} types. This is the only class in the
  * codebase that knows about both NBT worlds. The accessors that changed in
- * 26.1 (key set, primitive values) go through {@link McCompat}.
+ * 26.1 (key set, primitive values) go through {@link Nbt}.
  */
 public final class DataTagBridge {
 
@@ -36,7 +36,7 @@ public final class DataTagBridge {
     /** Minecraft CompoundTag → DataTag.Compound (recursive). */
     public static DataTag.Compound fromCompoundTag(CompoundTag in) {
         Map<String, DataTag> entries = new LinkedHashMap<>();
-        for (String key : McCompat.keys(in)) {
+        for (String key : Nbt.keys(in)) {
             entries.put(key, fromMcTag(in.get(key)));
         }
         return new DataTag.Compound(entries);
@@ -63,9 +63,9 @@ public final class DataTagBridge {
             for (Tag child : l) items.add(fromMcTag(child));
             return new DataTag.ListTag(items);
         }
-        if (tag instanceof StringTag s) return new DataTag.StringTag(McCompat.value(s));
-        if (tag instanceof IntTag i) return new DataTag.IntTag(McCompat.value(i));
-        if (tag instanceof LongTag l) return new DataTag.LongTag(McCompat.value(l));
+        if (tag instanceof StringTag s) return new DataTag.StringTag(Nbt.value(s));
+        if (tag instanceof IntTag i) return new DataTag.IntTag(Nbt.value(i));
+        if (tag instanceof LongTag l) return new DataTag.LongTag(Nbt.value(l));
         if (tag instanceof ByteArrayTag b) return new DataTag.ByteArrayTag(b.getAsByteArray());
         throw new IllegalStateException("unsupported NBT tag: "
                 + (tag == null ? "null" : tag.getClass().getSimpleName()));

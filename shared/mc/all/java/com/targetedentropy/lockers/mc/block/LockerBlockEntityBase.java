@@ -7,7 +7,9 @@ import com.targetedentropy.lockers.common.loadout.LoadoutService;
 import com.targetedentropy.lockers.common.model.AccessControl;
 import com.targetedentropy.lockers.common.model.LockerData;
 import com.targetedentropy.lockers.mc.Lockers;
-import com.targetedentropy.lockers.mc.McCompat;
+import com.targetedentropy.lockers.mc.version.Ops;
+import com.targetedentropy.lockers.mc.version.Overlays;
+import com.targetedentropy.lockers.mc.version.Profiles;
 import com.targetedentropy.lockers.mc.nbt.LockerDataNbt;
 import com.targetedentropy.lockers.mc.network.Payloads;
 import com.targetedentropy.lockers.mc.network.SyncLockerPacket;
@@ -45,7 +47,7 @@ public abstract class LockerBlockEntityBase extends BlockEntity {
     }
 
     public void initOnPlace(ServerPlayer placer) {
-        replaceData(LockerData.fresh(placer.getUUID(), McCompat.profileName(placer), Instant.now())
+        replaceData(LockerData.fresh(placer.getUUID(), Profiles.name(placer), Instant.now())
                 .withAccess(Lockers.config().defaultAccess()));
     }
 
@@ -67,7 +69,7 @@ public abstract class LockerBlockEntityBase extends BlockEntity {
     /** Whether {@code player} may open this Locker and use its loadouts. */
     public boolean canAccess(ServerPlayer player) {
         return data != null && AccessPolicy.canAccess(
-                player.getUUID(), McCompat.isOp(player), data, Lockers.config());
+                player.getUUID(), Ops.isOp(player), data, Lockers.config());
     }
 
     /**
@@ -79,13 +81,13 @@ public abstract class LockerBlockEntityBase extends BlockEntity {
         LoadoutOutcome outcome = Lockers.loadouts().perform(action, data, slot, rawName, sp);
         outcome.updated().ifPresent(d -> commit(d, sp));
         outcome.feedback().ifPresent(f ->
-                McCompat.overlay(sp, Component.translatable(f.translationKey(), f.args().toArray())));
+                Overlays.show(sp, Component.translatable(f.translationKey(), f.args().toArray())));
     }
 
     /** Owner-only (or op-bypass) access toggle; dropped silently otherwise. */
     public void changeAccess(AccessControl newAccess, ServerPlayer sp) {
         if (data == null || !AccessPolicy.canModifyAccess(
-                sp.getUUID(), McCompat.isOp(sp), data, Lockers.config())) {
+                sp.getUUID(), Ops.isOp(sp), data, Lockers.config())) {
             return;
         }
         commit(data.withAccess(newAccess), sp);

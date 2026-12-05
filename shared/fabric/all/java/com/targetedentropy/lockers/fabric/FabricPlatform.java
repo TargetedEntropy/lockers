@@ -2,7 +2,7 @@ package com.targetedentropy.lockers.fabric;
 
 import com.targetedentropy.lockers.common.compat.AccessoryBridge;
 import com.targetedentropy.lockers.common.config.CommonConfig;
-import com.targetedentropy.lockers.mc.McCompat;
+import com.targetedentropy.lockers.mc.version.Ids;
 import com.targetedentropy.lockers.mc.menu.LockerMenu;
 import com.targetedentropy.lockers.mc.platform.Platform;
 import java.util.Optional;
@@ -45,7 +45,7 @@ final class FabricPlatform implements Platform {
 
     @Override
     public <T> Supplier<T> register(Registry<? super T> registry, String name, Supplier<T> factory) {
-        T value = Registry.register(registry, McCompat.id(name), factory.get());
+        T value = Registry.register(registry, Ids.id(name), factory.get());
         return () -> value;
     }
 
