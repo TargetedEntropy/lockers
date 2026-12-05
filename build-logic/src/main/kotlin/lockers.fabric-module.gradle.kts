@@ -47,5 +47,11 @@ dependencies {
     }
 }
 
-loom.runs.named("client") { runDir = "run/client" }
+loom.runs.named("client") {
+    runDir = "run/client"
+    // e.g. -Plockers.clientArgs="--username Tester --quickPlayMultiplayer localhost:25565"
+    providers.gradleProperty("lockers.clientArgs").orNull
+        ?.split(' ')?.filter(String::isNotEmpty)
+        ?.let { programArgs(it) }
+}
 loom.runs.named("server") { runDir = "run/server" }

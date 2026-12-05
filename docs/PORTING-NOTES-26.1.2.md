@@ -5,6 +5,9 @@ Minecraft 26.1.2 (the version where Mojang dropped the `1.` prefix and
 reset major-version numbering). Useful as a reference if you're porting
 any other NeoForge mod over the same gap. Not for end users.
 
+> Historical (April 2026). The current list of API breaks from 1.21.1 to 26.3,
+> and where each is absorbed, is "Version divergence is real" in `CLAUDE.md`.
+
 ## Toolchain
 
 - **Java 25** required (vanilla `version.json` `javaVersion.majorVersion=25`).

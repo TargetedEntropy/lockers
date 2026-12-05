@@ -173,7 +173,7 @@ final class LockerPanel {
             this.slot = slot;
             this.relativeY = ROW_Y0 + slot * (ROW_H + ROW_GAP);
             int y = top + relativeY;
-            name = (EditBox) add.apply(new EditBox(font, left + 26, y + 1, 110, 18,
+            name = (EditBox) add.apply(new EditBox(font, left + 26, y + 1, 94, 18,
                     Component.translatable("gui.lockers.name_field")));
             name.setMaxLength(Loadout.MAX_NAME_LENGTH);
             save = (Button) add.apply(Button.builder(Component.translatable("gui.lockers.save"), b -> onSave())

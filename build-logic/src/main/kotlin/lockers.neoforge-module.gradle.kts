@@ -13,6 +13,7 @@ fun versioned(key: String) = providers.gradleProperty("${key}_$suffix")
 val modId = providers.gradleProperty("mod_id").get()
 val parchmentMc = versioned("parchment_mc").orNull
 val accessoriesVersion = versioned("accessories_version").orNull
+val clientArgs = providers.gradleProperty("lockers.clientArgs").orNull?.split(' ')?.filter(String::isNotEmpty).orEmpty()
 
 repositories {
     maven("https://maven.theillusivec4.top/") { name = "Illusive Soulworks (Curios)" }
@@ -67,6 +68,8 @@ neoForge {
         register("client") {
             client()
             gameDirectory.set(layout.projectDirectory.dir("run/client"))
+            // e.g. -Plockers.clientArgs="--username Tester --quickPlayMultiplayer localhost:25565"
+            programArguments.addAll(clientArgs)
             systemProperty("neoforge.enabledGameTestNamespaces", modId)
         }
         register("server") {

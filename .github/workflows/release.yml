@@ -19,13 +19,27 @@ permissions:
   contents: write  # needed to create GitHub Releases
 
 jobs:
-  build:
-    name: Build ${{ matrix.mc_version }}
+  versions:
+    name: Read mc-versions.txt
     runs-on: ubuntu-latest
+    outputs:
+      mc: ${{ steps.read.outputs.mc }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.inputs.ref || github.ref }}
+      - id: read
+        run: echo "mc=$(jq -Rsc 'split("\n") | map(select(length > 0))' mc-versions.txt)" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build ${{ matrix.loader }} ${{ matrix.mc_version }}
+    runs-on: ubuntu-latest
+    needs: versions
     strategy:
       fail-fast: true
       matrix:
-        mc_version: ["1.21.1", "1.21.4", "26.1.2"]
+        loader: ["neoforge", "fabric"]
+        mc_version: ${{ fromJSON(needs.versions.outputs.mc) }}
     outputs:
       mod_version: ${{ steps.version.outputs.mod_version }}
       release_type: ${{ steps.version.outputs.release_type }}
@@ -35,7 +49,7 @@ jobs:
           ref: ${{ github.event.inputs.ref || github.ref }}
       - uses: ./.github/actions/setup-build
       - name: Build
-        run: ./gradlew :neoforge-${{ matrix.mc_version }}:build
+        run: ./gradlew :${{ matrix.loader }}-${{ matrix.mc_version }}:build
       - name: Read mod version
         id: version
         run: |
@@ -51,8 +65,8 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: jars-${{ matrix.mc_version }}
-          path: neoforge-${{ matrix.mc_version }}/build/libs/*.jar
+          name: jars-${{ matrix.loader }}-${{ matrix.mc_version }}
+          path: ${{ matrix.loader }}-${{ matrix.mc_version }}/build/libs/*.jar
           retention-days: 7
 
   github-release:
@@ -84,19 +98,22 @@ jobs:
             dist/*.jar
 
   publish:
-    name: Publish ${{ matrix.mc_version }} to CurseForge and Modrinth
+    name: Publish ${{ matrix.loader }} ${{ matrix.mc_version }} to CurseForge and Modrinth
     runs-on: ubuntu-latest
-    needs: build
+    needs: [build, versions]
     strategy:
       fail-fast: false
+      # CurseForge and Modrinth rate-limit uploads; 18 at once trips them.
+      max-parallel: 4
       matrix:
-        mc_version: ["1.21.1", "1.21.4", "26.1.2"]
+        loader: ["neoforge", "fabric"]
+        mc_version: ${{ fromJSON(needs.versions.outputs.mc) }}
     steps:
       - uses: actions/checkout@v6
       - name: Download jar
         uses: actions/download-artifact@v8
         with:
-          name: jars-${{ matrix.mc_version }}
+          name: jars-${{ matrix.loader }}-${{ matrix.mc_version }}
           path: dist
       - name: Drop sources jars before publish
         # CurseForge rejected the v0.2.0-alpha.1 upload because the sources
@@ -123,9 +140,10 @@ jobs:
           modrinth-id: ${{ vars.MODRINTH_PROJECT_ID }}
           modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
           files: dist/*.jar
-          name: "Lockers ${{ needs.build.outputs.mod_version }} for ${{ matrix.mc_version }}"
-          version: "${{ needs.build.outputs.mod_version }}+${{ matrix.mc_version }}"
+          name: "Lockers ${{ needs.build.outputs.mod_version }} for ${{ matrix.loader == 'fabric' && 'Fabric' || 'NeoForge' }} ${{ matrix.mc_version }}"
+          # Unique per jar: one mod_version ships for several MC versions and loaders.
+          version: "${{ needs.build.outputs.mod_version }}+${{ matrix.mc_version }}-${{ matrix.loader }}"
           version-type: ${{ needs.build.outputs.release_type }}
-          loaders: neoforge
+          loaders: ${{ matrix.loader }}
           game-versions: ${{ matrix.mc_version }}
           changelog-file: RELEASE_NOTES.md

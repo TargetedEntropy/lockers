@@ -15,6 +15,16 @@ permissions:
   contents: read
 
 jobs:
+  versions:
+    name: Read mc-versions.txt
+    runs-on: ubuntu-latest
+    outputs:
+      mc: ${{ steps.read.outputs.mc }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: read
+        run: echo "mc=$(jq -Rsc 'split("\n") | map(select(length > 0))' mc-versions.txt)" >> "$GITHUB_OUTPUT"
+
   common-tests:
     name: Common unit tests (JUnit + JaCoCo 90% gate)
     runs-on: ubuntu-latest
@@ -39,38 +49,35 @@ jobs:
         continue-on-error: true
 
   build-matrix:
-    name: Build ${{ matrix.mc_version }}
+    name: ${{ matrix.loader }} ${{ matrix.mc_version }}
     runs-on: ubuntu-latest
-    needs: common-tests
+    needs: [common-tests, versions]
     strategy:
       fail-fast: false
       matrix:
-        mc_version: ["1.21.1", "1.21.4", "26.1.2"]
+        loader: ["neoforge", "fabric"]
+        mc_version: ${{ fromJSON(needs.versions.outputs.mc) }}
     steps:
       - uses: actions/checkout@v6
       - uses: ./.github/actions/setup-build
       - name: Build
-        run: ./gradlew :neoforge-${{ matrix.mc_version }}:build
+        run: ./gradlew :${{ matrix.loader }}-${{ matrix.mc_version }}:build
+      - name: Boot a dedicated server with the mod
+        # Fails if the server does not finish starting, Lockers does not
+        # initialise, or the log has errors mentioning lockers.
+        run: scripts/smoke-server.sh ${{ matrix.loader }}-${{ matrix.mc_version }} 900
+      - name: Upload server log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: server-log-${{ matrix.loader }}-${{ matrix.mc_version }}
+          path: |
+            ${{ matrix.loader }}-${{ matrix.mc_version }}/run/server/logs/latest.log
+            ${{ matrix.loader }}-${{ matrix.mc_version }}/build/smoke-server.out
+          retention-days: 7
       - name: Upload jar
         uses: actions/upload-artifact@v4
         with:
-          name: lockers-${{ matrix.mc_version }}-jars
-          path: neoforge-${{ matrix.mc_version }}/build/libs/*.jar
+          name: lockers-${{ matrix.loader }}-${{ matrix.mc_version }}-jars
+          path: ${{ matrix.loader }}-${{ matrix.mc_version }}/build/libs/*.jar
           retention-days: 14
-
-  gametest:
-    name: GameTest ${{ matrix.mc_version }}
-    runs-on: ubuntu-latest
-    needs: build-matrix
-    strategy:
-      fail-fast: false
-      matrix:
-        mc_version: ["1.21.1", "1.21.4", "26.1.2"]
-    # GameTest not yet implemented in the scaffold — this job is wired up so
-    # it runs as soon as tests are added under neoforge-*/src/gametest/.
-    if: false
-    steps:
-      - uses: actions/checkout@v6
-      - uses: ./.github/actions/setup-build
-      - name: Run GameTest server
-        run: ./gradlew :neoforge-${{ matrix.mc_version }}:runGameTestServer
