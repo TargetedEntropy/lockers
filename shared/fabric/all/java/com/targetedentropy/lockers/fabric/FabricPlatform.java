@@ -1,11 +1,12 @@
 package com.targetedentropy.lockers.fabric;
 
-import com.targetedentropy.lockers.common.compat.AccessoryBridge;
 import com.targetedentropy.lockers.common.config.CommonConfig;
+import com.targetedentropy.lockers.common.config.PropertiesConfig;
+import com.targetedentropy.lockers.mc.Lockers;
 import com.targetedentropy.lockers.mc.version.Ids;
 import com.targetedentropy.lockers.mc.menu.LockerMenu;
 import com.targetedentropy.lockers.mc.platform.Platform;
-import java.util.Optional;
+import java.nio.file.Path;
 import java.util.function.BiFunction;
 import java.util.function.Supplier;
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
@@ -20,6 +21,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * {@link Platform} on Fabric: registries are written directly during
@@ -27,6 +30,8 @@ import net.minecraft.world.level.block.state.BlockState;
  * menu types, and the config is {@code config/lockers.properties}.
  */
 final class FabricPlatform implements Platform {
+
+    private static final Logger LOG = LoggerFactory.getLogger(FabricPlatform.class);
 
     @Override
     public String name() {
@@ -38,9 +43,13 @@ final class FabricPlatform implements Platform {
         return FabricLoader.getInstance().isModLoaded(modId);
     }
 
+    /** {@code config/lockers.properties}: written with the defaults on first start. */
     @Override
     public CommonConfig loadConfig() {
-        return FabricConfig.load(FabricLoader.getInstance().getConfigDir().resolve("lockers.properties"));
+        Path file = FabricLoader.getInstance().getConfigDir().resolve("lockers.properties");
+        PropertiesConfig.Result result = PropertiesConfig.load(file);
+        result.problems().forEach(problem -> LOG.warn("[{}] {}: {}", Lockers.MOD_ID, file, problem));
+        return result.config();
     }
 
     @Override
@@ -68,11 +77,5 @@ final class FabricPlatform implements Platform {
     @Override
     public CreativeModeTab.Builder creativeTabBuilder() {
         return FabricCompat.creativeTabBuilder();
-    }
-
-    /** Curios is NeoForge-only. */
-    @Override
-    public Optional<Supplier<AccessoryBridge<ServerPlayer>>> curiosBridge() {
-        return Optional.empty();
     }
 }

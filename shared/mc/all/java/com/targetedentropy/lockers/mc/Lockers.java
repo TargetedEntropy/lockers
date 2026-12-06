@@ -7,6 +7,7 @@ import com.targetedentropy.lockers.common.compat.NoopAccessoryBridge;
 import com.targetedentropy.lockers.common.config.CommonConfig;
 import com.targetedentropy.lockers.common.loadout.LoadoutService;
 import com.targetedentropy.lockers.mc.compat.AccessoriesSupport;
+import com.targetedentropy.lockers.mc.compat.CuriosSupport;
 import com.targetedentropy.lockers.mc.platform.Platform;
 import com.targetedentropy.lockers.mc.player.ServerPlayerEquipment;
 import com.targetedentropy.lockers.mc.registry.LockersContent;
@@ -56,10 +57,11 @@ public final class Lockers {
     }
 
     private static AccessoryBridge<ServerPlayer> selectAccessoryBridge(Platform p) {
-        // A loader or MC line without a build of an accessory mod reports it
-        // as unavailable, so a config preference for it degrades with a warning.
+        // A module built without an accessory mod (no release for its loader
+        // or MC version) offers no bridge for it, so a config preference for
+        // it degrades with a warning, the same as when the mod isn't installed.
         Optional<Supplier<AccessoryBridge<ServerPlayer>>> curios =
-                p.curiosBridge().filter(b -> p.isModLoaded("curios"));
+                CuriosSupport.bridge().filter(b -> p.isModLoaded("curios"));
         Optional<Supplier<AccessoryBridge<ServerPlayer>>> accessories =
                 AccessoriesSupport.bridge().filter(b -> p.isModLoaded("accessories"));
 

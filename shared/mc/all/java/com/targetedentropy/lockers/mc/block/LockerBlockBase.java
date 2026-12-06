@@ -1,10 +1,8 @@
 package com.targetedentropy.lockers.mc.block;
 
 import com.targetedentropy.lockers.common.model.LockerData;
-import com.targetedentropy.lockers.mc.version.Blocks;
 import com.targetedentropy.lockers.mc.version.Nbt;
 import com.targetedentropy.lockers.mc.version.Overlays;
-import com.targetedentropy.lockers.mc.version.Profiles;
 import com.targetedentropy.lockers.mc.menu.LockerMenu;
 import com.targetedentropy.lockers.mc.nbt.LockerDataNbt;
 import com.targetedentropy.lockers.mc.Lockers;
@@ -93,7 +91,7 @@ public abstract class LockerBlockBase extends BaseEntityBlock {
         BlockPos pos = ctx.getClickedPos();
         Level level = ctx.getLevel();
         // Need 2 cells of headroom above the clicked position for MIDDLE + TOP.
-        if (pos.getY() >= Blocks.maxY(level) - 1) return null;
+        if (level.isOutsideBuildHeight(pos.above(2))) return null;
         if (!level.getBlockState(pos.above()).canBeReplaced(ctx)) return null;
         if (!level.getBlockState(pos.above(2)).canBeReplaced(ctx)) return null;
 
@@ -118,7 +116,7 @@ public abstract class LockerBlockBase extends BaseEntityBlock {
         Optional<LockerData> restored = readLockerData(stack);
         if (restored.isPresent()) {
             be.replaceData(placer instanceof ServerPlayer sp
-                    ? restored.get().withOwner(sp.getUUID(), Profiles.name(sp))
+                    ? restored.get().withOwner(sp.getUUID(), sp.getName().getString())
                     : restored.get());
         } else if (placer instanceof ServerPlayer sp) {
             be.initOnPlace(sp);

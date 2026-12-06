@@ -1,6 +1,5 @@
-package com.targetedentropy.lockers.neoforge.compat.curios;
+package com.targetedentropy.lockers.mc.compat;
 
-import com.targetedentropy.lockers.mc.compat.IndexedAccessoryBridge;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import net.minecraft.server.level.ServerPlayer;
@@ -9,8 +8,8 @@ import top.theillusivec4.curios.api.CuriosApi;
 import top.theillusivec4.curios.api.type.inventory.IDynamicStackHandler;
 
 /**
- * Curios slots, compiled unchanged against Curios 9 (MC 1.21.1), 10 (1.21.4)
- * and 15 (26.1.2). Slot ids encode as {@code curios:<type>/<index>}.
+ * Curios slots (Curios 9 to 17; NeoForge only, as Curios is). Slot ids
+ * encode as {@code curios:<type>/<index>}.
  */
 public final class CuriosBridge extends IndexedAccessoryBridge {
 

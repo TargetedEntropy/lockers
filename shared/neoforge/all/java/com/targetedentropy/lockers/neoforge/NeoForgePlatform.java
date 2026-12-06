@@ -1,14 +1,11 @@
 package com.targetedentropy.lockers.neoforge;
 
-import com.targetedentropy.lockers.common.compat.AccessoryBridge;
 import com.targetedentropy.lockers.common.config.CommonConfig;
 import com.targetedentropy.lockers.mc.Lockers;
 import com.targetedentropy.lockers.mc.menu.LockerMenu;
 import com.targetedentropy.lockers.mc.platform.Platform;
-import com.targetedentropy.lockers.neoforge.compat.curios.CuriosBridge;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Optional;
 import java.util.function.BiFunction;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
@@ -84,10 +81,5 @@ final class NeoForgePlatform implements Platform {
     @Override
     public CreativeModeTab.Builder creativeTabBuilder() {
         return CreativeModeTab.builder();
-    }
-
-    @Override
-    public Optional<Supplier<AccessoryBridge<ServerPlayer>>> curiosBridge() {
-        return Optional.of(CuriosBridge::new);
     }
 }

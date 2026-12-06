@@ -2,6 +2,11 @@ package com.targetedentropy.lockers.common.config;
 
 import com.targetedentropy.lockers.common.config.CommonConfig.AccessoryImplPreference;
 import com.targetedentropy.lockers.common.model.AccessControl;
+import java.io.IOException;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -27,6 +32,32 @@ public final class PropertiesConfig {
         public Result {
             problems = List.copyOf(problems);
         }
+    }
+
+    /**
+     * Read {@code file}. A file that doesn't exist yet is written with the
+     * defaults, as a template to edit; a file that can't be written or read
+     * gives the defaults, with the reason in the problems.
+     */
+    public static Result load(Path file) {
+        if (!Files.exists(file)) {
+            try {
+                Path dir = file.toAbsolutePath().getParent();
+                Files.createDirectories(dir);
+                Files.writeString(file, render(CommonConfig.defaults()), StandardCharsets.UTF_8);
+                return new Result(CommonConfig.defaults(), List.of());
+            } catch (IOException e) {
+                return new Result(CommonConfig.defaults(),
+                        List.of("could not write the default config (" + e + "); using defaults"));
+            }
+        }
+        Properties props = new Properties();
+        try (Reader in = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+            props.load(in);
+        } catch (IOException e) {
+            return new Result(CommonConfig.defaults(), List.of("could not read the config (" + e + "); using defaults"));
+        }
+        return parse(props);
     }
 
     public static Result parse(Properties props) {

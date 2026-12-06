@@ -10,7 +10,7 @@ import java.io.File
  * - `with-F` / `without-F`: modules that have / lack feature F (e.g.
  *   `accessories`, present when `accessories_version_<mc>` is set)
  *
- * A tree may hold `java/`, `resources/` and `gametest/` (java).
+ * A tree may hold `java/` and `resources/`.
  */
 object SharedTrees {
 

@@ -1,12 +1,8 @@
 package com.targetedentropy.lockers.neoforge.network;
 
 import com.targetedentropy.lockers.mc.Lockers;
-import com.targetedentropy.lockers.mc.client.ClientPayloadHandler;
-import com.targetedentropy.lockers.mc.network.ChangeAccessPacket;
-import com.targetedentropy.lockers.mc.network.LoadoutActionPacket;
-import com.targetedentropy.lockers.mc.network.LockerPayloadHandler;
 import com.targetedentropy.lockers.mc.network.Payloads;
-import com.targetedentropy.lockers.mc.network.SyncLockerPacket;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -14,8 +10,8 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 /**
- * Registers the Lockers payload types with NeoForge. Handlers run on the main
- * thread (NeoForge's default), so they can mutate block-entity state.
+ * Registers {@link Payloads}' payload types with NeoForge. Handlers run on
+ * the main thread (NeoForge's default), so they can mutate block-entity state.
  */
 @EventBusSubscriber(modid = Lockers.MOD_ID)
 public final class LockersNetwork {
@@ -24,15 +20,18 @@ public final class LockersNetwork {
 
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar r = event.registrar(Lockers.MOD_ID).versioned(Payloads.PROTOCOL_VERSION);
+        PayloadRegistrar registrar = event.registrar(Lockers.MOD_ID).versioned(Payloads.PROTOCOL_VERSION);
+        Payloads.SERVERBOUND.forEach(p -> serverbound(registrar, p));
+        Payloads.CLIENTBOUND.forEach(p -> clientbound(registrar, p));
+    }
 
-        r.playToServer(LoadoutActionPacket.TYPE, LoadoutActionPacket.STREAM_CODEC, (pkt, ctx) -> {
-            if (ctx.player() instanceof ServerPlayer sp) LockerPayloadHandler.handleLoadoutAction(pkt, sp);
+    private static <T extends CustomPacketPayload> void serverbound(PayloadRegistrar r, Payloads.Serverbound<T> p) {
+        r.playToServer(p.type(), p.codec(), (pkt, ctx) -> {
+            if (ctx.player() instanceof ServerPlayer sp) p.handler().accept(pkt, sp);
         });
-        r.playToServer(ChangeAccessPacket.TYPE, ChangeAccessPacket.STREAM_CODEC, (pkt, ctx) -> {
-            if (ctx.player() instanceof ServerPlayer sp) LockerPayloadHandler.handleChangeAccess(pkt, sp);
-        });
-        r.playToClient(SyncLockerPacket.TYPE, SyncLockerPacket.STREAM_CODEC,
-                (pkt, ctx) -> ClientPayloadHandler.handleSync(pkt));
+    }
+
+    private static <T extends CustomPacketPayload> void clientbound(PayloadRegistrar r, Payloads.Clientbound<T> p) {
+        r.playToClient(p.type(), p.codec(), (pkt, ctx) -> p.handler().accept(pkt));
     }
 }
