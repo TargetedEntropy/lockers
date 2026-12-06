@@ -148,8 +148,8 @@ and Modrinth (each skipped if its token is absent).
 - Release notes come from `scripts/release-notes.sh <mod_version> <owner/repo>`, which
   prints that version's `## [<mod_version>]` section of `CHANGELOG.md` (or a pointer
   to the full changelog if there is none). Run it locally to preview.
-- The CurseForge/Modrinth channel follows `mod_version`: `-alpha*` → alpha,
-  `-beta*`/`-rc*` → beta, otherwise release. Each upload's version number is
+- Only full releases are published, never alpha/beta/rc: the workflow fails if
+  `mod_version` has a pre-release suffix, and uploads to the release channel. Each upload's version number is
   `<mod_version>+<mc>-<loader>`, unique per jar.
 - Every CI/release job sets up Java 21 + 25 and Gradle via the local composite
   action `.github/actions/setup-build`.
@@ -159,7 +159,7 @@ and Modrinth (each skipped if its token is absent).
 - `CURSEFORGE_TOKEN` — CurseForge API token with upload scope
 - `MODRINTH_TOKEN` (optional) — Modrinth PAT
 
-Tag format: `v<mod_version>` (e.g. `v0.3.0-alpha.1`).
+Tag format: `v<mod_version>` (e.g. `v0.3.0`).
 
 ## Adding a new Minecraft version
 
@@ -184,9 +184,9 @@ curl -s https://meta.fabricmc.net/v2/versions/game | jq -r '.[] | select(.stable
 - **Don't use `ServiceLoader` for bridge selection.** The loader's mod list is authoritative.
 - **Don't use `--no-verify` on commits.** If a hook fails, fix it.
 
-## Current state (2026-12-05)
+## Current state (2026-12-06)
 
-- **Release `v0.3.0-alpha.1`**: first multi-loader release — NeoForge and Fabric for MC 1.21.1, 1.21.4, 1.21.5, 1.21.8, 1.21.10, 1.21.11, 26.1.2, 26.2 and 26.3 (18 jars).
+- **Release `v0.3.0`**: multi-loader release — NeoForge and Fabric for MC 1.21.1, 1.21.4, 1.21.5, 1.21.8, 1.21.10, 1.21.11, 26.1.2, 26.2 and 26.3 (18 jars).
 - **Verified for every one of the 18 modules:** `./gradlew build`; `scripts/smoke-server.sh` (dev server boots, Lockers initialises, no errors); `scripts/gui-e2e.py` (real client: place, open, Save takes the armor, Load returns it).
 - **Not yet verified:** Curios / Accessories slots in game (only compiled against); the access toggle and a second (non-owner) player; break-and-replace carrying loadouts — all unchanged gameplay code, but untested on the new versions.
 - **Open design question:** Delete throws away the items stored in that loadout slot. Should it return them to the player instead?
