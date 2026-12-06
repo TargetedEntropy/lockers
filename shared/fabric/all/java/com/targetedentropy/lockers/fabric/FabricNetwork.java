@@ -1,24 +1,29 @@
 package com.targetedentropy.lockers.fabric;
 
-import com.targetedentropy.lockers.mc.network.ChangeAccessPacket;
-import com.targetedentropy.lockers.mc.network.LoadoutActionPacket;
-import com.targetedentropy.lockers.mc.network.LockerPayloadHandler;
-import com.targetedentropy.lockers.mc.network.SyncLockerPacket;
+import com.targetedentropy.lockers.mc.network.Payloads;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
-/** Registers the Lockers payload types with Fabric API. Receivers run on the server thread. */
+/**
+ * Registers {@link Payloads}' payload types with Fabric API, and the server's
+ * receivers (the client's are in {@code LockersFabricClient}). Receivers run
+ * on the server thread.
+ */
 final class FabricNetwork {
 
     private FabricNetwork() {}
 
     static void register() {
-        FabricCompat.serverboundPlay().register(LoadoutActionPacket.TYPE, LoadoutActionPacket.STREAM_CODEC);
-        FabricCompat.serverboundPlay().register(ChangeAccessPacket.TYPE, ChangeAccessPacket.STREAM_CODEC);
-        FabricCompat.clientboundPlay().register(SyncLockerPacket.TYPE, SyncLockerPacket.STREAM_CODEC);
+        Payloads.SERVERBOUND.forEach(FabricNetwork::serverbound);
+        Payloads.CLIENTBOUND.forEach(FabricNetwork::clientbound);
+    }
 
-        ServerPlayNetworking.registerGlobalReceiver(LoadoutActionPacket.TYPE,
-                (pkt, ctx) -> LockerPayloadHandler.handleLoadoutAction(pkt, ctx.player()));
-        ServerPlayNetworking.registerGlobalReceiver(ChangeAccessPacket.TYPE,
-                (pkt, ctx) -> LockerPayloadHandler.handleChangeAccess(pkt, ctx.player()));
+    private static <T extends CustomPacketPayload> void clientbound(Payloads.Clientbound<T> p) {
+        FabricCompat.clientboundPlay().register(p.type(), p.codec());
+    }
+
+    private static <T extends CustomPacketPayload> void serverbound(Payloads.Serverbound<T> p) {
+        FabricCompat.serverboundPlay().register(p.type(), p.codec());
+        ServerPlayNetworking.registerGlobalReceiver(p.type(), (pkt, ctx) -> p.handler().accept(pkt, ctx.player()));
     }
 }

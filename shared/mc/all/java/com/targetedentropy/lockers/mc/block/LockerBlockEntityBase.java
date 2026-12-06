@@ -9,8 +9,8 @@ import com.targetedentropy.lockers.common.model.LockerData;
 import com.targetedentropy.lockers.mc.Lockers;
 import com.targetedentropy.lockers.mc.version.Ops;
 import com.targetedentropy.lockers.mc.version.Overlays;
-import com.targetedentropy.lockers.mc.version.Profiles;
 import com.targetedentropy.lockers.mc.nbt.LockerDataNbt;
+import com.targetedentropy.lockers.mc.menu.LockerMenu;
 import com.targetedentropy.lockers.mc.network.Payloads;
 import com.targetedentropy.lockers.mc.network.SyncLockerPacket;
 import com.targetedentropy.lockers.mc.registry.LockersContent;
@@ -19,6 +19,7 @@ import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -47,7 +48,7 @@ public abstract class LockerBlockEntityBase extends BlockEntity {
     }
 
     public void initOnPlace(ServerPlayer placer) {
-        replaceData(LockerData.fresh(placer.getUUID(), Profiles.name(placer), Instant.now())
+        replaceData(LockerData.fresh(placer.getUUID(), placer.getName().getString(), Instant.now())
                 .withAccess(Lockers.config().defaultAccess()));
     }
 
@@ -58,7 +59,7 @@ public abstract class LockerBlockEntityBase extends BlockEntity {
 
     /**
      * Replace the state wholesale: used when a Locker is re-placed carrying
-     * saved data, and by GameTests. Named to avoid colliding with the
+     * saved data. Named to avoid colliding with the
      * inherited {@code BlockEntity.setData(AttachmentType, T)}.
      */
     public void replaceData(LockerData newData) {
@@ -79,7 +80,7 @@ public abstract class LockerBlockEntityBase extends BlockEntity {
     public void perform(LoadoutAction action, int slot, String rawName, ServerPlayer sp) {
         if (!canAccess(sp)) return;
         LoadoutOutcome outcome = Lockers.loadouts().perform(action, data, slot, rawName, sp);
-        outcome.updated().ifPresent(d -> commit(d, sp));
+        outcome.updated().ifPresent(this::commit);
         outcome.feedback().ifPresent(f ->
                 Overlays.show(sp, Component.translatable(f.translationKey(), f.args().toArray())));
     }
@@ -90,16 +91,25 @@ public abstract class LockerBlockEntityBase extends BlockEntity {
                 sp.getUUID(), Ops.isOp(sp), data, Lockers.config())) {
             return;
         }
-        commit(data.withAccess(newAccess), sp);
+        commit(data.withAccess(newAccess));
     }
 
+    /** Send the state to {@code sp} if they have this Locker's menu open and may still use it. */
     public void syncTo(ServerPlayer sp) {
-        data().ifPresent(d -> Payloads.sendToPlayer(sp, new SyncLockerPacket(getBlockPos(), d)));
+        if (data != null
+                && sp.containerMenu instanceof LockerMenu menu
+                && menu.getPos().equals(worldPosition)
+                && canAccess(sp)) {
+            Payloads.sendToPlayer(sp, new SyncLockerPacket(menu.containerId, data));
+        }
     }
 
-    private void commit(LockerData newData, ServerPlayer sp) {
+    /** A change is shown to everyone viewing this Locker, not only who made it. */
+    private void commit(LockerData newData) {
         replaceData(newData);
-        syncTo(sp);
+        if (level instanceof ServerLevel serverLevel) {
+            serverLevel.players().forEach(this::syncTo);
+        }
     }
 
     // --- persistence hooks for the per-version subclass ----------------------

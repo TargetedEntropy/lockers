@@ -6,7 +6,7 @@ import com.targetedentropy.lockers.common.model.Loadout;
 import com.targetedentropy.lockers.common.model.LockerData;
 import com.targetedentropy.lockers.mc.network.ChangeAccessPacket;
 import com.targetedentropy.lockers.mc.network.LoadoutActionPacket;
-import com.targetedentropy.lockers.mc.network.SyncLockerPacket;
+import com.targetedentropy.lockers.mc.menu.LockerMenu;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -16,13 +16,12 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 
 /**
- * Everything the Locker screen does except drawing and receiving input
- * events, whose APIs differ per MC version: the per-version
- * {@code LockerScreen} forwards to this.
+ * Everything the Locker screen does and shows; only the drawing and input
+ * APIs differ per MC version, so the per-version {@code LockerScreen} just
+ * forwards its events here and draws {@link #background} and {@link #labels}.
  * <ul>
  *   <li>Each row shows: <code>N: [editable name] [Save] [Load] [X]</code>.</li>
  *   <li>{@code [Save]} on a populated slot and {@code [X]} are destructive:
@@ -30,8 +29,8 @@ import net.minecraft.network.chat.Component;
  *       {@value #CONFIRM_WINDOW_MS} ms and a second click within it commits.</li>
  *   <li>Top-right shows {@code [Public]}/{@code [Private]}, visible only to
  *       the owner.</li>
- *   <li>The server is authoritative and sanitizes names; sync packets
- *       overwrite local state, except a name being edited.</li>
+ *   <li>The server is authoritative and sanitizes names; the state shown is
+ *       the {@link LockerMenu}'s latest sync, except a name being edited.</li>
  * </ul>
  */
 final class LockerPanel {
@@ -41,25 +40,28 @@ final class LockerPanel {
     private static final int ROW_H = 22;
     private static final int ROW_GAP = 4;
     private static final int ROW_Y0 = 24;
-    static final int BACKGROUND = 0xFF2A2A2A;
-    static final int TOP_EDGE = 0xFF808080;
-    static final int BOTTOM_EDGE = 0xFF101010;
+    private static final int BACKGROUND = 0xFF2A2A2A;
+    private static final int TOP_EDGE = 0xFF808080;
+    private static final int BOTTOM_EDGE = 0xFF101010;
     static final int TEXT = 0xFFFFFFFF;
 
     /** How long a confirm prompt stays armed after the first click. */
     static final long CONFIRM_WINDOW_MS = 2000L;
 
-    private final BlockPos pos;
-    private Optional<LockerData> data = Optional.empty();
+    private final LockerMenu menu;
     private final List<Row> rows = new ArrayList<>();
     private Button accessToggle;
 
-    LockerPanel(BlockPos pos) {
-        this.pos = pos;
+    LockerPanel(LockerMenu menu) {
+        this.menu = menu;
+        menu.onDataChanged(this::refresh);
     }
 
-    /** One line of text to draw, relative to the panel's top-left corner. */
-    record Label(String text, int x, int y) {}
+    /** A filled rectangle to draw, in screen coordinates. */
+    record Rect(int x1, int y1, int x2, int y2, int color) {}
+
+    /** One line of text to draw in {@link #TEXT}, relative to the panel's top-left corner. */
+    record Label(Component text, int x, int y) {}
 
     /** (Re)create the widgets, as the screen's {@code init} does on every resize. */
     void init(Font font, int left, int top, Function<AbstractWidget, AbstractWidget> add) {
@@ -71,16 +73,6 @@ final class LockerPanel {
                         Component.translatable("gui.lockers.access.private"), btn -> toggleAccess())
                 .bounds(left + WIDTH - 76, top + 4, 70, 16)
                 .build());
-        refresh();
-    }
-
-    BlockPos pos() {
-        return pos;
-    }
-
-    void onSync(SyncLockerPacket pkt) {
-        if (!pkt.pos().equals(pos)) return;
-        this.data = Optional.of(pkt.data());
         refresh();
     }
 
@@ -109,32 +101,47 @@ final class LockerPanel {
         }
     }
 
-    /** The row numbers, relative to the panel. */
-    List<Label> labels() {
-        return rows.stream().map(r -> new Label((r.slot + 1) + ":", 8, r.relativeY + 6)).toList();
+    /** The panel: a flat fill with a light top edge and a dark bottom edge. */
+    static List<Rect> background(int left, int top) {
+        return List.of(
+                new Rect(left, top, left + WIDTH, top + HEIGHT, BACKGROUND),
+                new Rect(left, top, left + WIDTH, top + 1, TOP_EDGE),
+                new Rect(left, top + HEIGHT - 1, left + WIDTH, top + HEIGHT, BOTTOM_EDGE));
+    }
+
+    /** The title and the row numbers, relative to the panel. */
+    List<Label> labels(Component title) {
+        List<Label> labels = new ArrayList<>();
+        labels.add(new Label(title, 8, 8));
+        rows.forEach(r -> labels.add(new Label(Component.literal((r.slot + 1) + ":"), 8, r.relativeY + 6)));
+        return labels;
+    }
+
+    private Optional<LockerData> data() {
+        return menu.data();
     }
 
     private boolean populated(int slot) {
-        return data.flatMap(d -> d.slot(slot)).isPresent();
+        return data().flatMap(d -> d.slot(slot)).isPresent();
     }
 
     private void refresh() {
         if (accessToggle == null) return;  // not initialised yet
         rows.forEach(Row::refresh);
         var player = Minecraft.getInstance().player;
-        boolean isOwner = data.isPresent() && player != null && player.getUUID().equals(data.get().owner());
+        boolean isOwner = player != null && data().map(d -> player.getUUID().equals(d.owner())).orElse(false);
         accessToggle.visible = isOwner;
         accessToggle.active = isOwner;
-        data.ifPresent(d -> accessToggle.setMessage(Component.translatable(
+        data().ifPresent(d -> accessToggle.setMessage(Component.translatable(
                 d.access() == AccessControl.PUBLIC ? "gui.lockers.access.public" : "gui.lockers.access.private")));
     }
 
     private void send(LoadoutAction action, int slot, String name) {
-        ClientPayloadHandler.sendToServer(new LoadoutActionPacket(pos, action, slot, name));
+        ClientPayloadHandler.sendToServer(new LoadoutActionPacket(menu.containerId, action, slot, name));
     }
 
     private void toggleAccess() {
-        data.ifPresent(d -> ClientPayloadHandler.sendToServer(new ChangeAccessPacket(pos,
+        data().ifPresent(d -> ClientPayloadHandler.sendToServer(new ChangeAccessPacket(menu.containerId,
                 d.access() == AccessControl.PUBLIC ? AccessControl.OWNER_ONLY : AccessControl.PUBLIC)));
     }
 
@@ -185,7 +192,7 @@ final class LockerPanel {
         }
 
         void refresh() {
-            Optional<Loadout> lo = data.flatMap(d -> d.slot(slot));
+            Optional<Loadout> lo = data().flatMap(d -> d.slot(slot));
             load.active = lo.isPresent();
             delete.active = lo.isPresent();
             lastSyncedName = lo.map(Loadout::name).orElse("");

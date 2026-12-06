@@ -1,9 +1,7 @@
 package com.targetedentropy.lockers.mc.platform;
 
-import com.targetedentropy.lockers.common.compat.AccessoryBridge;
 import com.targetedentropy.lockers.common.config.CommonConfig;
 import com.targetedentropy.lockers.mc.menu.LockerMenu;
-import java.util.Optional;
 import java.util.function.BiFunction;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
@@ -54,7 +52,4 @@ public interface Platform {
     void openLockerMenu(ServerPlayer player, MenuProvider provider, BlockPos pos);
 
     CreativeModeTab.Builder creativeTabBuilder();
-
-    /** The Curios bridge, if this loader has Curios and it is installed. */
-    Optional<Supplier<AccessoryBridge<ServerPlayer>>> curiosBridge();
 }

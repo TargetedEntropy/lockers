@@ -1,7 +1,7 @@
 package com.targetedentropy.lockers.mc.client;
 
+import com.targetedentropy.lockers.mc.menu.LockerMenu;
 import com.targetedentropy.lockers.mc.network.SyncLockerPacket;
-import com.targetedentropy.lockers.mc.version.Screens;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -11,10 +11,13 @@ public final class ClientPayloadHandler {
 
     private ClientPayloadHandler() {}
 
-    /** Hand the latest LockerData to the open screen, if it is a Locker's. */
+    /** Hand the Locker's latest state to its open menu; the screen follows the menu. */
     public static void handleSync(SyncLockerPacket pkt) {
-        if (Screens.current() instanceof LockerScreen screen) {
-            screen.onSync(pkt);
+        var player = Minecraft.getInstance().player;
+        if (player != null
+                && player.containerMenu instanceof LockerMenu menu
+                && menu.containerId == pkt.containerId()) {
+            menu.receive(pkt.data());
         }
     }
 

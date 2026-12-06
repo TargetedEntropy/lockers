@@ -27,15 +27,19 @@ Three layers, innermost first. Each may only use the ones inside it.
 - `serialize/` — `DataTag` sealed-interface facade (our MC-free NBT substitute) and `LockerDataCodec`
 - `compat/` — `AccessoryBridge<P>` (a `SlotStore<P, SlotId>` with an id), `NoopAccessoryBridge`, `BridgeSelector` selection logic
 - `access/` — `AccessPolicy.canAccess` / `canModifyAccess` pure functions (`AccessControl` enum is in `model/`)
-- `config/` — `CommonConfig` DTO; `PropertiesConfig` reads/writes it as `.properties` (Fabric's `config/lockers.properties`). NeoForge fills it from `config/lockers-startup.toml` (`LockersConfig`).
+- `config/` — `CommonConfig` DTO; `PropertiesConfig` loads it from a `.properties` file, writing the defaults on first start (Fabric's `config/lockers.properties`). NeoForge fills it from `config/lockers-startup.toml` (`LockersConfig`).
 
 `common` is where the **90% JaCoCo coverage gate** is enforced. Unit tests here must not import `net.minecraft.*`. If you need a MC type in a test, add a port interface to `common` instead and fake it.
 
 ### Minecraft layer (`shared/mc`)
 
-All gameplay code: `Lockers` (entry point + startup state), `LockersContent` (registrations), `LockerBlockBase` / `LockerBlockEntityBase`, `LockerMenu`, the three payloads + `LockerPayloadHandler`, `IndexedAccessoryBridge` + `AccessoriesBridge`, `ItemStackSerializer`, `DataTagBridge`, `LockerDataNbt`, `ServerPlayerEquipment`, and the client's `LockerPanel` (all screen behaviour) + `ClientPayloadHandler`.
+All gameplay code: `Lockers` (entry point + startup state), `LockersContent` (registrations), `LockerBlockBase` / `LockerBlockEntityBase`, `LockerMenu`, the three payloads + `LockerPayloadHandler`, `IndexedAccessoryBridge` + `CuriosBridge` + `AccessoriesBridge`, `ItemStackSerializer`, `DataTagBridge`, `LockerDataNbt`, `ServerPlayerEquipment`, and the client's `LockerPanel` (all screen behaviour) + `ClientPayloadHandler`.
 
-It reaches the loader only through **`Platform`** (`mc/platform/Platform.java`): mod list, config, registration (`register(registry, name, factory)`), block-entity and menu types, opening a menu with its position, the creative-tab builder, the Curios bridge. `NeoForgePlatform` and `FabricPlatform` implement it; each loader's entry point (`LockersNeoForge`, `LockersFabric`) calls `Lockers.init(platform)`. Sending a payload needs no loader API (both loaders wrap it in vanilla's custom-payload packet — see `Payloads`); only registering payload types does (`LockersNetwork` / `FabricNetwork`).
+It reaches the loader only through **`Platform`** (`mc/platform/Platform.java`): mod list, config, registration (`register(registry, name, factory)`), block-entity and menu types, opening a menu with its position, the creative-tab builder. `NeoForgePlatform` and `FabricPlatform` implement it; each loader's entry point (`LockersNeoForge`, `LockersFabric`) calls `Lockers.init(platform)`.
+
+**Payloads.** `Payloads.SERVERBOUND` / `CLIENTBOUND` list every payload with its codec and handler; each loader just loops over them to register (`LockersNetwork` / `FabricNetwork` + `LockersFabricClient`). Adding a payload is one entry there. Sending needs no loader API (vanilla's custom-payload packet).
+
+**The menu is the session.** Payloads carry the menu's `containerId`, never a position. The server acts on the Locker of the sender's open `LockerMenu` (`player.containerMenu`), and only while `stillValid` (in reach, still allowed); anything else is ignored. A change is synced to every player with that Locker's menu open. On the client the `LockerMenu` holds the latest `LockerData`, and `LockerPanel` listens to it.
 
 ### Version selection: shared trees
 
@@ -46,11 +50,11 @@ A module compiles every `shared/<layer>/<tree>/` whose name matches it, for laye
 | `all` | every module |
 | `since-X` / `before-Y` / `since-X-before-Y` | MC versions in [X, Y) |
 | `only-X` | MC version X |
-| `with-F` / `without-F` | modules that have / lack feature F (`accessories`: `accessories_version_<mc>` is set) |
+| `with-F` / `without-F` | modules that have / lack feature F (`accessories`: `accessories_version_<mc>` is set; `curios`: NeoForge modules) |
 
-Each tree may hold `java/`, `resources/` and (NeoForge) `gametest/`. Comparison is numeric (1.21.10 > 1.21.9, 26.1 > 1.21.11).
+Each tree may hold `java/` and `resources/`. Comparison is numeric (1.21.10 > 1.21.9, 26.1 > 1.21.11).
 
-**The version seam is `mc/version/`**: one small class per API change, with a copy on each side of the version that changed it. A tree name says when: `since-1.21.11/…/version/Ids.java` is "`ResourceLocation` became `Identifier` in 1.21.11". Shared code calls `Ids.id(…)`, `Nbt.compound(…)`, `Blocks.properties(…)`, `Profiles.name(…)`, `Ops.isOp(…)`, `Overlays.show(…)`, `Inventories.giveOrDrop(…)`, `Screens.current()` and never names the differing API. Where an *override signature* changes, the overriding class itself is split by version: `LockerBlock` (pick-block, codec), `LockerBlockEntity` (NBT vs `ValueInput`/`ValueOutput`), `LockerScreen` (input events, `GuiGraphics` vs `GuiGraphicsExtractor`), each a thin subclass/adapter over the shared base. Loader APIs that changed get the same treatment in their layer (`NeoForgeCompat`, `FabricCompat`).
+**The version seam is `mc/version/`**: one small class per API change, with a copy on each side of the version that changed it. A tree name says when: `since-1.21.11/…/version/Ids.java` is "`ResourceLocation` became `Identifier` in 1.21.11". Shared code calls `Ids.id(…)`, `Nbt.compound(…)`, `Blocks.properties(…)`, `Ops.isOp(…)`, `Overlays.show(…)`, `Inventories.giveOrDrop(…)` and never names the differing API. Before adding one, look for an API that is stable across the range (`isOutsideBuildHeight`, `getName()`, `player.containerMenu` each replaced a version class). Where an *override signature* changes, the overriding class itself is split by version: `LockerBlock` (pick-block, codec), `LockerBlockEntity` (NBT vs `ValueInput`/`ValueOutput`), `LockerScreen` (input events, `GuiGraphics` vs `GuiGraphicsExtractor`), each a thin subclass/adapter over the shared base. Loader APIs that changed get the same treatment in their layer (`NeoForgeCompat`, `FabricCompat`).
 
 Rules of thumb:
 - Gameplay code goes in `shared/mc/all` unless it won't compile there. If one call differs, add (or extend) a `mc/version/` class on both sides of the change; don't copy the file.
@@ -66,7 +70,7 @@ Rules of thumb:
 
 `AccessoryBridge<P>` is a `SlotStore<P, SlotId>`: it only reads, puts and clears stacks (as `ItemBlob`s), so Minecraft types never leak into `common` and every rule about displaced items lives in `LoadoutService`. `put` hands back the displaced stack, or the offered stack itself when the player has no such slot (another mod's namespace, a slot that no longer exists); the service gives whatever comes back to the player. Both real bridges extend `IndexedAccessoryBridge` and only adapt the mod's inventory into named groups of indexed slots. At startup `Lockers.init` reads the config, asks the platform whether each mod is loaded, feeds that into `BridgeSelector.choose(...)` and builds the one `LoadoutService<ServerPlayer>` (`Lockers.loadouts()`) with:
 
-- `CuriosBridge` (NeoForge only, every MC version) if Curios is loaded (preferred when both present, per default config).
+- `CuriosBridge` (NeoForge only, every MC version; the `with-curios` tree) if Curios is loaded (preferred when both present, per default config).
 - `AccessoriesBridge` (both loaders, MC versions with an Accessories release: 1.21.1–1.21.10) if Accessories is loaded. The `with-accessories` / `without-accessories` trees decide whether it is compiled in.
 - `NoopAccessoryBridge` (from `common`) otherwise — armor + offhand still save, just no accessory slots.
 
@@ -80,10 +84,9 @@ What changed, and where it is absorbed (tree names say the version):
 - 1.21.4: `getCloneItemStack` gained `includeData`; items need `assets/<ns>/items/<id>.json`.
 - 1.21.5: `CompoundTag` getters return `Optional`, `getAllKeys` → `keySet`, primitive tags are records.
 - 1.21.6: block entities persist through `ValueInput`/`ValueOutput`; GUI blur may happen once per frame (never call `renderBackground` yourself).
-- 1.21.9: `GameProfile` is a record; screens get `KeyEvent` / `MouseButtonEvent`.
+- 1.21.9: screens get `KeyEvent` / `MouseButtonEvent`.
 - 1.21.11: `ResourceLocation` → `Identifier`; permission sets replace levels.
 - 26.1: unobfuscated; `sendOverlayMessage`; GUI moved to `GuiGraphicsExtractor`, screen size is a constructor argument; Fabric API adopted Mojang names (`ExtendedMenuType`, `FabricCreativeModeTab`, `PayloadTypeRegistry.serverboundPlay`).
-- 26.2: the open screen is `Minecraft.gui.screen()`.
 - 26.3: block codecs removed; inventory/drop methods take a `Prediction`; key codes are no longer GLFW's (use `KeyEvent.isConfirmation()`).
 - Curios 9–17 and Accessories 1.1–1.4: no break in the API surface we use.
 
@@ -124,7 +127,7 @@ scripts/gui-e2e.py neoforge-1.21.10             # headless client + server: plac
 - **Unit tests in `common`** carry the coverage budget. Hard CI gate is **90% line / 85% branch** (enforced by `:common:jacocoTestCoverageVerification`). Current coverage is 100% line / 100% branch — keep it there.
 - **Server smoke test** (`scripts/smoke-server.sh`, every module in CI): the mod loads, registers and initialises against the real game on each loader and version.
 - **GUI end-to-end** (`scripts/gui-e2e.py`): the whole player flow through the real client — menu opening, payloads both ways, the screen, MOVE semantics. Run it on every module before a release.
-- **GameTest** (`shared/neoforge/before-1.21.5/gametest`, NeoForge 1.21.1/1.21.4 only) is dormant: it needs a structure nobody authored. The smoke and e2e scripts cover more. Never collect JaCoCo from in-game runs; the agent conflicts with loader transforms.
+- Never collect JaCoCo from in-game runs; the agent conflicts with loader transforms.
 
 ## CI gates
 
@@ -196,7 +199,7 @@ curl -s https://meta.fabricmc.net/v2/versions/game | jq -r '.[] | select(.stable
 - ✅ Block + BlockEntity persist `LockerData` through `DataTagBridge` (NBT before 1.21.6, `ValueInput`/`ValueOutput` after)
 - ✅ Menu + Screen open for the owner; non-owners are denied with a translatable message
 - ✅ Creative tab; static blockstate / block + item models / item definition (1.21.4+) / recipe JSON (format split at 1.21.2)
-- ✅ **Network payloads** — `LoadoutActionPacket` (SAVE/LOAD/RENAME/DELETE), `ChangeAccessPacket` and `SyncLockerPacket` (NeoForge protocol version 2). The handlers only resolve the Locker; `LockerBlockEntityBase` checks `AccessPolicy` on every mutation (client trust = 0).
+- ✅ **Network payloads** — `LoadoutActionPacket` (SAVE/LOAD/RENAME/DELETE), `ChangeAccessPacket` and `SyncLockerPacket` (protocol version 3: by `containerId`). The handlers only resolve the sender's open Locker; `LockerBlockEntityBase` checks `AccessPolicy` on every mutation (client trust = 0) and syncs every viewer.
 - ✅ **Capture/apply for vanilla slots** — `LoadoutService` (common) drives `ServerPlayerEquipment` over the 4 armor slots + offhand; displaced items go to the main inventory (dropped if full — never silently deleted; an item whose mod was removed is logged).
 - ✅ **`CuriosBridge`** (NeoForge, Curios 9–17) and **`AccessoriesBridge`** (NeoForge + Fabric, Accessories 1.1–1.4) over `IndexedAccessoryBridge`. Slot ids encode as `curios:<type>/<index>` / `accessories:<container>/<index>`.
 - ✅ **GUI** — `LockerPanel` (all behaviour) + a thin per-era `LockerScreen`: rename via `EditBox` (Enter or focus-out), auto-name "Loadout N", Save-onto-populated and Delete confirm-gated (2 s), Public/Private toggle for the owner, sync packets don't clobber an edit in progress. Works on 26.x (it was a blank stub on 26.1.2 before).
@@ -205,7 +208,6 @@ curl -s https://meta.fabricmc.net/v2/versions/game | jq -r '.[] | select(.stable
 - ✅ **Locker carries loadouts through break + replace** (`CUSTOM_DATA` key `lockers:saved_locker_data`); the new placer becomes owner. Pick-block copies the data in creative.
 - ⚠️ **DataGen is not active.** Recipes, models and blockstates are static JSON under `shared/mc/<tree>/resources`.
 - ⚠️ **GUI textures not authored.** `LockerScreen` draws a plain dark panel.
-- ⚠️ **GameTest is dormant** (NeoForge 1.21.1/1.21.4 only, needs an authored `empty_3x3` structure); the smoke and e2e scripts replace it.
 
 ## Before tagging a release
 

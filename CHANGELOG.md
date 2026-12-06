@@ -6,6 +6,20 @@ All notable changes to Lockers will be documented here. Format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Clicking a button in a Locker that another player just broke no longer
+  disconnects you from the server.
+- When two players have the same public Locker open, each one's screen now
+  shows the other's changes.
+- A Locker only acts on its own screen's buttons while you are in reach and
+  allowed to use it, the same rule that keeps the screen open.
+
+### Changed
+
+- Network protocol version 3: clients and servers must both run this
+  version.
+
 ## [0.3.0-alpha.1] — 2026-12-05
 
 ### Added

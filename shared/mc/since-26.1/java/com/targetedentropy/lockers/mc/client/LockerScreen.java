@@ -1,7 +1,6 @@
 package com.targetedentropy.lockers.mc.client;
 
 import com.targetedentropy.lockers.mc.menu.LockerMenu;
-import com.targetedentropy.lockers.mc.network.SyncLockerPacket;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.KeyEvent;
@@ -12,7 +11,7 @@ import net.minecraft.world.entity.player.Inventory;
 /**
  * The Locker GUI for MC 26.1 and later: 26.1 replaced {@code GuiGraphics}
  * with the extract-then-render {@link GuiGraphicsExtractor} and made the
- * screen size constructor arguments. All behaviour is in {@link LockerPanel}.
+ * screen size constructor arguments. Everything else is {@link LockerPanel}.
  */
 public class LockerScreen extends AbstractContainerScreen<LockerMenu> {
 
@@ -20,7 +19,7 @@ public class LockerScreen extends AbstractContainerScreen<LockerMenu> {
 
     public LockerScreen(LockerMenu menu, Inventory playerInv, Component title) {
         super(menu, playerInv, title, LockerPanel.WIDTH, LockerPanel.HEIGHT);
-        this.panel = new LockerPanel(menu.getPos());
+        this.panel = new LockerPanel(menu);
     }
 
     @Override
@@ -29,16 +28,9 @@ public class LockerScreen extends AbstractContainerScreen<LockerMenu> {
         panel.init(font, leftPos, topPos, this::addRenderableWidget);
     }
 
-    public void onSync(SyncLockerPacket pkt) {
-        panel.onSync(pkt);
-    }
-
     @Override
     public boolean keyPressed(KeyEvent event) {
-        if (event.isConfirmation() && panel.onEnter()) {
-            return true;
-        }
-        return super.keyPressed(event);
+        return (event.isConfirmation() && panel.onEnter()) || super.keyPressed(event);
     }
 
     @Override
@@ -56,15 +48,14 @@ public class LockerScreen extends AbstractContainerScreen<LockerMenu> {
     @Override
     public void extractBackground(GuiGraphicsExtractor gfx, int mouseX, int mouseY, float partialTicks) {
         super.extractBackground(gfx, mouseX, mouseY, partialTicks);
-        gfx.fill(leftPos, topPos, leftPos + imageWidth, topPos + imageHeight, LockerPanel.BACKGROUND);
-        gfx.fill(leftPos, topPos, leftPos + imageWidth, topPos + 1, LockerPanel.TOP_EDGE);
-        gfx.fill(leftPos, topPos + imageHeight - 1, leftPos + imageWidth, topPos + imageHeight, LockerPanel.BOTTOM_EDGE);
+        for (LockerPanel.Rect r : LockerPanel.background(leftPos, topPos)) {
+            gfx.fill(r.x1(), r.y1(), r.x2(), r.y2(), r.color());
+        }
     }
 
     @Override
     protected void extractLabels(GuiGraphicsExtractor gfx, int mouseX, int mouseY) {
-        gfx.text(font, title, 8, 8, LockerPanel.TEXT, false);
-        for (LockerPanel.Label label : panel.labels()) {
+        for (LockerPanel.Label label : panel.labels(title)) {
             gfx.text(font, label.text(), label.x(), label.y(), LockerPanel.TEXT, false);
         }
     }
