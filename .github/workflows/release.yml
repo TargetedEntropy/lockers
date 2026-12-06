@@ -50,7 +50,6 @@ jobs:
         mc_version: ${{ fromJSON(needs.versions.outputs.mc) }}
     outputs:
       mod_version: ${{ steps.version.outputs.mod_version }}
-      release_type: ${{ steps.version.outputs.release_type }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -62,14 +61,11 @@ jobs:
         id: version
         run: |
           MOD_VERSION=$(grep '^mod_version=' gradle.properties | cut -d'=' -f2)
-          # CurseForge / Modrinth release channel follows the semver pre-release tag.
+          # Only full releases are published: no alpha, beta or rc builds.
           case "$MOD_VERSION" in
-            *-alpha*)      RELEASE_TYPE=alpha ;;
-            *-beta*|*-rc*) RELEASE_TYPE=beta ;;
-            *)             RELEASE_TYPE=release ;;
+            *-*) echo "::error::mod_version $MOD_VERSION is a pre-release; only release versions are published"; exit 1 ;;
           esac
           echo "mod_version=$MOD_VERSION" >> "$GITHUB_OUTPUT"
-          echo "release_type=$RELEASE_TYPE" >> "$GITHUB_OUTPUT"
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
@@ -159,7 +155,7 @@ jobs:
           name: "Lockers ${{ needs.build.outputs.mod_version }} for ${{ matrix.loader == 'fabric' && 'Fabric' || 'NeoForge' }} ${{ matrix.mc_version }}"
           # Unique per jar: one mod_version ships for several MC versions and loaders.
           version: "${{ needs.build.outputs.mod_version }}+${{ matrix.mc_version }}-${{ matrix.loader }}"
-          version-type: ${{ needs.build.outputs.release_type }}
+          version-type: release
           loaders: ${{ matrix.loader }}
           game-versions: ${{ matrix.mc_version }}
           changelog-file: RELEASE_NOTES.md
